@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from './MailToolbar';
 import AddressChip from './AddressChip';
+import MailBody from './MailBody';
 import { api } from '../api';
 import type { EngineAddress, EngineMessageDetail } from '../types';
-import { sanitizeMailHtml } from '../sanitize';
 
 interface Props {
   /** The opened message's body, from the engine's cache or the server. */
@@ -243,23 +243,18 @@ export default function ReadingPane({
         </div>
       )}
       {/*
-        邮件 HTML 在 sandbox iframe 里渲染：里面自带的 CSS（比如
-        body { font-size: 20px }）再也无法逃出去改整个应用的字体——
-        这是网页邮箱的标准做法。sandbox="" 同时禁掉脚本、表单与跳转。
-        sanitizeMailHtml 仍先把巨型内联图换成占位，防渲染器 OOM。
+        邮件正文渲染在 Shadow DOM 里（见 MailBody）：邮件自带的 CSS 出不来、
+        脚本与事件属性在做消毒时去掉；链接不在这里打开，一律交给系统浏览器。
       */}
       <div className="reading-body-frame">
-        <iframe
-          sandbox=""
-          title="邮件正文"
-          srcDoc={
-            message.htmlBody
-              ? sanitizeMailHtml(message.htmlBody)
-              : `<pre style="white-space:pre-wrap;font:inherit;margin:16px 24px;">${(message.textBody ?? '')
-                  .replace(/&/g, '&amp;')
-                  .replace(/</g, '&lt;')
-                  .replace(/>/g, '&gt;')}</pre>`
-          }
+        <MailBody
+          html={message.htmlBody ?? ''}
+          text={message.textBody ?? null}
+          onOpenLink={(href) => {
+            void api
+              .openExternal(href)
+              .catch((error) => onNotice?.(`打开链接失败：${String(error)}`));
+          }}
         />
       </div>
     </section>

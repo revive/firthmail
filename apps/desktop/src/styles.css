@@ -651,6 +651,7 @@ body {
   flex: 1;
   min-height: 0;
   background: #ffffff;
+  overflow: auto;
 }
 
 .reading-body-frame iframe {
@@ -659,6 +660,15 @@ body {
   border: none;
   display: block;
   background: #ffffff;
+}
+
+/* 正文的宿主元素（内容在 Shadow DOM 里）。contain 让邮件自己的 fixed/z-index
+   定位只在这个框里生效，盖不到应用的其他部分。 */
+.reading-body {
+  display: block;
+  min-height: 100%;
+  padding: 12px 24px 24px;
+  contain: layout paint;
 }
 
 /* ---- footer & toast ---- */
