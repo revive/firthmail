@@ -71,7 +71,8 @@ export default function RecipientInput({
     <span
       className={`recipient-field ${dropping ? 'drop-target' : ''}`}
       onDragOver={(event) => {
-        if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
+        // 一律接受：拖拽期间 dataTransfer 里只有类型列表，而且某些版本不暴露
+        // 自定义类型；如果这里不 preventDefault，浏览器就显示"禁止"光标。
         event.preventDefault();
         event.dataTransfer.dropEffect = 'move';
         setDropping(true);

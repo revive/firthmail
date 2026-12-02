@@ -1322,7 +1322,7 @@ body {
   gap: 10px;
 }
 
-.composer-fields span {
+.composer-fields label > span:first-child {
   width: 68px;
   flex: none;
   color: #605e5c;
@@ -1330,7 +1330,7 @@ body {
   text-align: right;
 }
 
-.composer-fields input {
+.composer-fields label > input {
   flex: 1;
   height: 30px;
   padding: 0 8px;
@@ -1341,7 +1341,7 @@ body {
   color: #242424;
 }
 
-.composer-fields input:focus {
+.composer-fields label > input:focus {
   outline: none;
   border-bottom-color: #0072c6;
 }
@@ -1679,6 +1679,7 @@ body {
   align-items: center;
   gap: 2px;
   max-width: 240px;
+  text-align: left;
   padding: 1px 4px 1px 8px;
   border: 1px solid #d0cecc;
   border-radius: 12px;
@@ -1693,6 +1694,8 @@ body {
 }
 
 .chip-label {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
