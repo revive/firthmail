@@ -72,3 +72,10 @@ test('moving onto the same field changes nothing', () => {
   const values = { to: 'a@x.com', cc: '', bcc: '' };
   assert.deepEqual(moveRecipient(values, 'to', 'to', 'a@x.com'), values);
 });
+
+test('a field name is never treated as an address', () => {
+  // 曾经的 bug：Composer 里参数名遮蔽了状态变量，把 "cc"/"bcc" 当成收件人加了进去。
+  const values = { to: 'a@x.com', cc: '', bcc: '' };
+  assert.deepEqual(moveRecipient(values, 'to', 'cc', 'cc'), values);
+  assert.deepEqual(moveRecipient(values, 'to', 'cc', 'bcc'), values);
+});

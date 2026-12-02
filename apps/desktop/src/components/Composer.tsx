@@ -87,9 +87,14 @@ export function ComposeForm({
   const [to, setTo] = useState(() => initialTo(mode, original, initialToAddress));
   const [cc, setCc] = useState(() => initialCc(mode, replyAll, original, ownAddress));
   const [bcc, setBcc] = useState('');
-  /** 把一条地址从一个收件人字段挪到另一个（拖拽用）。 */
-  const transfer = (text: string, from: RecipientFieldId, to: RecipientFieldId) => {
-    const next = moveRecipient({ to, cc, bcc }, from, to, text);
+  /**
+   * 把一条地址从一个收件人字段挪到另一个（拖拽用）。
+   *
+   * 参数不能叫 `to`：那会遮蔽同名的状态变量，`{ to, cc, bcc }` 里的 `to`
+   * 就变成字段名（"cc"/"bcc"），结果把字段名当成收件人加进了收件人栏。
+   */
+  const transfer = (text: string, from: RecipientFieldId, target: RecipientFieldId) => {
+    const next = moveRecipient({ to, cc, bcc }, from, target, text);
     setTo(next.to);
     setCc(next.cc);
     setBcc(next.bcc);

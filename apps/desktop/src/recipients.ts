@@ -74,11 +74,15 @@ export function moveRecipient(
   to: RecipientFieldId,
   text: string,
 ): RecipientValues {
-  if (from === to) return values;
-  const source = parseRecipients(values[from]).filter((entry) => !sameRecipient(entry, text));
+  // 防呆：字段名不对（或拖回原字段）时什么都不做，绝不把字段名当成地址。
+  if (from === to || !(from in values) || !(to in values)) return values;
+  const entry = text.trim();
+  // 收件人必须是地址：没有 @ 的文本（例如字段名 "cc"）一律不动。
+  if (!entry || !recipientEmail(entry).includes('@')) return values;
+  const source = parseRecipients(values[from]).filter((existing) => !sameRecipient(existing, entry));
   const target = parseRecipients(values[to]);
-  const already = target.some((entry) => sameRecipient(entry, text));
-  const nextTarget = already ? target : [...target, text.trim()];
+  const already = target.some((existing) => sameRecipient(existing, entry));
+  const nextTarget = already ? target : [...target, entry];
   return {
     ...values,
     [from]: joinRecipients(source),
