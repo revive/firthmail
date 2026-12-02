@@ -1316,13 +1316,15 @@ body {
   flex: none;
 }
 
-.composer-fields label {
+.composer-fields label,
+.composer-fields .compose-row {
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
-.composer-fields label > span:first-child {
+.composer-fields label > span:first-child,
+.composer-fields .compose-row > span:first-child {
   width: 68px;
   flex: none;
   color: #605e5c;
@@ -1729,4 +1731,11 @@ body {
   font: inherit;
   color: #242424;
   outline: none;
+}
+/* 指针拖动时指针下的字段 */
+.recipient-field.drag-over {
+  background: #eef6fc;
+  outline: 1px dashed #0072c6;
+  outline-offset: -2px;
+  border-radius: 4px;
 }

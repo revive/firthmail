@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { suggest, type Contact } from '../addressBook';
+import { startRecipientDrag } from '../recipientDrag';
 import {
   addRecipient,
   parseRecipients,
@@ -17,11 +18,9 @@ interface Props {
   autoFocus?: boolean;
   /** 这个输入框对应哪个字段，拖动时用来告诉目标从哪儿来。 */
   field: RecipientFieldId;
-  /** 从别的字段拖过来一条地址。 */
-  onTransfer?: (text: string, from: RecipientFieldId) => void;
+  /** 把一条地址从 `from` 挪到 `to`。 */
+  onTransfer?: (text: string, from: RecipientFieldId, to: RecipientFieldId) => void;
 }
-
-const DRAG_TYPE = 'application/x-firthmail-recipient';
 
 /** 逗号、分号也算"这一条输完了"。 */
 const COMMIT_KEYS = [',', ';', '，', '；'];
@@ -42,7 +41,6 @@ export default function RecipientInput({
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const [dropping, setDropping] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const chips = useMemo(() => parseRecipients(value), [value]);
@@ -68,40 +66,14 @@ export default function RecipientInput({
   };
 
   return (
-    <span
-      className={`recipient-field ${dropping ? 'drop-target' : ''}`}
-      onDragOver={(event) => {
-        // 一律接受：拖拽期间 dataTransfer 里只有类型列表，而且某些版本不暴露
-        // 自定义类型；如果这里不 preventDefault，浏览器就显示"禁止"光标。
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'move';
-        setDropping(true);
-      }}
-      onDragLeave={() => setDropping(false)}
-      onDrop={(event) => {
-        const payload = event.dataTransfer.getData(DRAG_TYPE);
-        setDropping(false);
-        if (!payload) return;
-        event.preventDefault();
-        try {
-          const parsed = JSON.parse(payload) as { text?: string; field?: RecipientFieldId };
-          if (parsed.text && parsed.field && parsed.field !== field) {
-            onTransfer?.(parsed.text, parsed.field);
-          }
-        } catch {
-          // 别的程序拖来的数据，忽略。
-        }
-      }}
-    >
+    <span className="recipient-field" data-field={field}>
       {chips.map((chip) => (
         <span
           key={chip}
           className="recipient-chip"
-          title={`${chip}（可拖到抄送 / 密件抄送）`}
-          draggable
-          onDragStart={(event) => {
-            event.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ text: chip, field }));
-            event.dataTransfer.effectAllowed = 'move';
+          title={`${chip}（按住可拖到抄送 / 密件抄送）`}
+          onPointerDown={(event) => {
+            if (onTransfer) startRecipientDrag(event, chip, field, onTransfer);
           }}
         >
           <span className="chip-label">{recipientLabel(chip)}</span>
@@ -110,6 +82,7 @@ export default function RecipientInput({
             className="chip-remove"
             title="移除"
             aria-label="移除"
+            onPointerDown={(event) => event.stopPropagation()}
             onClick={() => onChange(removeRecipient(value, chip))}
           >
             ×

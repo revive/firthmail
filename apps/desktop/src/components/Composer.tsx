@@ -93,11 +93,11 @@ export function ComposeForm({
     else if (field === 'cc') setCc(next);
     else setBcc(next);
   };
-  const transfer = (text: string, from: RecipientFieldId, target: RecipientFieldId) => {
-    if (from === target) return;
+  const transfer = (text: string, from: RecipientFieldId, to: RecipientFieldId) => {
+    if (from === to) return;
     const values: Record<RecipientFieldId, string> = { to, cc, bcc };
     setField(from, removeRecipient(values[from], text));
-    setField(target, addRecipient(values[target], text));
+    setField(to, addRecipient(values[to], text));
   };
   const [subject, setSubject] = useState(() => subjectOf(mode, original));
   const [body, setBody] = useState(() => quotes(original));
@@ -172,38 +172,38 @@ export function ComposeForm({
         </button>
       </div>
       <div className="composer-fields">
-        <label>
+        <div className="compose-row">
           <span>收件人</span>
           <RecipientInput
             value={to}
             onChange={setTo}
             contacts={contacts}
             field="to"
-            onTransfer={(text, from) => transfer(text, from, 'to')}
+            onTransfer={transfer}
             placeholder="a@x.com, b@y.com"
             autoFocus
           />
-        </label>
-        <label>
+        </div>
+        <div className="compose-row">
           <span>抄送</span>
           <RecipientInput
             value={cc}
             onChange={setCc}
             contacts={contacts}
             field="cc"
-            onTransfer={(text, from) => transfer(text, from, 'cc')}
+            onTransfer={transfer}
           />
-        </label>
-        <label>
+        </div>
+        <div className="compose-row">
           <span>密件抄送</span>
           <RecipientInput
             value={bcc}
             onChange={setBcc}
             contacts={contacts}
             field="bcc"
-            onTransfer={(text, from) => transfer(text, from, 'bcc')}
+            onTransfer={transfer}
           />
-        </label>
+        </div>
         <label>
           <span>主题</span>
           <input value={subject} onChange={(e) => setSubject(e.target.value)} />
