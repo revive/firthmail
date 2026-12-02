@@ -82,6 +82,7 @@ pub fn run() {
             bridge::import_outlook_file,
             bridge::cancel_import,
             bridge::save_draft,
+            bridge::delete_draft,
             bridge::queue_send,
             bridge::search_messages,
             bridge::diag,

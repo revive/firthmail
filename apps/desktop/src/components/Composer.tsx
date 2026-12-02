@@ -1,9 +1,12 @@
-import { useState } from 'react';
-import { api } from '../api';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { api, type SaveDraftInput } from '../api';
 import RecipientInput from './RecipientInput';
 import { moveRecipient, type RecipientFieldId } from '../recipients';
 import type { Contact } from '../addressBook';
 import type { EngineMessageDetail } from '../types';
+
+/** 停止输入多久之后保存草稿。 */
+const AUTOSAVE_DELAY = 3000;
 
 export type ComposeMode = 'reply' | 'forward' | 'new';
 
@@ -104,6 +107,29 @@ export function ComposeForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /**
+   * 草稿自动保存。
+   *
+   * 只在"用户真的改过东西"之后才开始：点开回复马上又关掉（误点）不该留下草稿。
+   * 改动后安静 AUTOSAVE_DELAY 毫秒才写一次，连续输入只会写最后一次；
+   * 保存的是同一个草稿（id 存在 ref 里），所以不会在 Drafts 里堆一串副本。
+   * 发送时引擎会把这份草稿转换成已发送邮件并删掉草稿记录，无需再手动清理；
+   * 主动放弃时才调用 delete_draft。
+   */
+  const [draftId, setDraftId] = useState<number | null>(null);
+  const dirtyRef = useRef(false);
+  /** 已经发送或放弃：之后不再自动保存。 */
+  const closedRef = useRef(false);
+  const [dirty, setDirty] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const markDirty = () => {
+    if (closedRef.current) return;
+    dirtyRef.current = true;
+    setDirty(true);
+  };
+
   const title =
     mode === 'reply' ? (replyAll ? '全部回复' : '回复') : mode === 'forward' ? '转发' : '新邮件';
   const inline = onPopOut != null;
@@ -114,6 +140,66 @@ export function ComposeForm({
       .map((part) => part.trim())
       .filter(Boolean)
       .map((email) => ({ name: null, email }));
+
+  /** 当前编辑内容的草稿参数（自动保存与发送共用）。 */
+  const draftArgs = useCallback(
+    (): SaveDraftInput => ({
+      draftId,
+      accountId: accountId ?? 0,
+      from: null,
+      to: addresses(to),
+      cc: addresses(cc),
+      bcc: addresses(bcc),
+      subject: subject.trim(),
+      bodyText: body,
+      bodyHtml: null,
+      mode,
+      inReplyToMessageId: mode !== 'new' && original ? original.id : null,
+      inReplyToHeader: null,
+      attachments: [],
+      requestReadReceipt: false,
+      importance: 'normal',
+    }),
+    [accountId, to, cc, bcc, subject, body, mode, original, draftId],
+  );
+
+  /** 上一次成功保存时的内容，用来避免同样的内容重复保存。 */
+  const savedSnapshotRef = useRef('');
+
+  const persist = useCallback(async () => {
+    if (closedRef.current || accountId == null) return;
+    try {
+      const args = draftArgs();
+      const snapshot = JSON.stringify(args);
+      const id = await api.saveDraft(args);
+      savedSnapshotRef.current = snapshot;
+      setDraftId(id);
+      setSavedAt(Date.now());
+      setSaveError(null);
+    } catch (e) {
+      setSaveError(String(e));
+    }
+  }, [accountId, draftArgs]);
+
+  // 连续输入时不断重置计时器，安静下来才写一次；内容没变就不写。
+  useEffect(() => {
+    if (!dirty || closedRef.current) return;
+    if (JSON.stringify(draftArgs()) === savedSnapshotRef.current) return;
+    const timer = window.setTimeout(() => {
+      void persist();
+    }, AUTOSAVE_DELAY);
+    return () => window.clearTimeout(timer);
+  }, [dirty, persist, draftArgs]);
+
+  const discard = async () => {
+    closedRef.current = true;
+    const id = draftId;
+    if (id != null) {
+      // 已经不存在（比如在别处删掉了）也无所谓。
+      await api.deleteDraft(id).catch(() => {});
+    }
+    onDiscard();
+  };
 
   const send = async () => {
     setError(null);
@@ -126,28 +212,16 @@ export function ComposeForm({
       setError('请至少填写一个收件人');
       return;
     }
+    closedRef.current = true;
     setBusy(true);
     try {
-      const draftId = await api.saveDraft({
-        draftId: null,
-        accountId,
-        from: null,
-        to: recipients,
-        cc: addresses(cc),
-        bcc: addresses(bcc),
-        subject: subject.trim(),
-        bodyText: body,
-        bodyHtml: null,
-        mode,
-        inReplyToMessageId: mode !== 'new' && original ? original.id : null,
-        inReplyToHeader: null,
-        attachments: [],
-        requestReadReceipt: false,
-        importance: 'normal',
-      });
-      await api.queueSend(draftId);
+      // 用当前内容覆盖草稿，再交给发送队列；引擎会把这份草稿转成已发送邮件。
+      const savedId = await api.saveDraft(draftArgs());
+      setDraftId(savedId);
+      await api.queueSend(savedId);
       onSent('邮件已进入发送队列（状态栏可看进度，引擎带撤销延迟）');
     } catch (e) {
+      closedRef.current = false;
       setError(String(e));
     } finally {
       setBusy(false);
@@ -161,13 +235,22 @@ export function ComposeForm({
           {busy ? '发送中…' : '发送'}
         </button>
         <span className="composer-title">{title}</span>
+        <span className="composer-status">
+          {saveError
+            ? `草稿保存失败：${saveError}`
+            : savedAt
+              ? `草稿已保存 ${new Date(savedAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`
+              : dirty
+                ? '正在保存草稿…'
+                : ''}
+        </span>
         <span className="toolbar-spacer" />
         {inline && (
           <button className="link" onClick={onPopOut} title="在独立窗口中撰写">
             弹出
           </button>
         )}
-        <button className="link" onClick={onDiscard} disabled={busy}>
+        <button className="link" onClick={() => void discard()} disabled={busy}>
           放弃
         </button>
       </div>
@@ -176,7 +259,10 @@ export function ComposeForm({
           <span>收件人</span>
           <RecipientInput
             value={to}
-            onChange={setTo}
+            onChange={(next) => {
+              setTo(next);
+              markDirty();
+            }}
             contacts={contacts}
             field="to"
             onTransfer={transfer}
@@ -188,7 +274,10 @@ export function ComposeForm({
           <span>抄送</span>
           <RecipientInput
             value={cc}
-            onChange={setCc}
+            onChange={(next) => {
+              setCc(next);
+              markDirty();
+            }}
             contacts={contacts}
             field="cc"
             onTransfer={transfer}
@@ -198,7 +287,10 @@ export function ComposeForm({
           <span>密件抄送</span>
           <RecipientInput
             value={bcc}
-            onChange={setBcc}
+            onChange={(next) => {
+              setBcc(next);
+              markDirty();
+            }}
             contacts={contacts}
             field="bcc"
             onTransfer={transfer}
@@ -206,29 +298,47 @@ export function ComposeForm({
         </div>
         <label>
           <span>主题</span>
-          <input value={subject} onChange={(e) => setSubject(e.target.value)} />
+          <input
+            value={subject}
+            onChange={(e) => {
+              setSubject(e.target.value);
+              markDirty();
+            }}
+          />
         </label>
       </div>
       {error && <div className="form-error">{error}</div>}
       <textarea
         className="composer-body"
         value={body}
-        onChange={(e) => setBody(e.target.value)}
+        onChange={(e) => {
+          setBody(e.target.value);
+          markDirty();
+        }}
         spellCheck={false}
       />
     </>
   );
 
+  /** 点到写信窗口外面（失焦）就立刻补存一次，不必等计时器。 */
+  const flushOnBlur = () => {
+    if (!dirtyRef.current || closedRef.current || busy) return;
+    if (JSON.stringify(draftArgs()) === savedSnapshotRef.current) return;
+    void persist();
+  };
+
   if (inline) {
     return (
-      <section className="composer-inline" aria-label={title}>
+      <section className="composer-inline" aria-label={title} onBlur={flushOnBlur}>
         {content}
       </section>
     );
   }
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
-      <div className="modal modal-compose">{content}</div>
+      <div className="modal modal-compose" onBlur={flushOnBlur}>
+        {content}
+      </div>
     </div>
   );
 }

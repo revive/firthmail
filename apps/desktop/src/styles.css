@@ -1739,3 +1739,11 @@ body {
   outline-offset: -2px;
   border-radius: 4px;
 }
+
+/* 草稿自动保存的状态提示 */
+.composer-status {
+  margin-left: 10px;
+  color: #8a8886;
+  font-size: 12px;
+  white-space: nowrap;
+}

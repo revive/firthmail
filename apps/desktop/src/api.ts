@@ -117,6 +117,7 @@ export const api = {
     invoke('import_outlook_file', { path, ownAddresses }),
   cancelImport: () => invoke('cancel_import'),
   saveDraft: (args: SaveDraftInput) => invoke<number>('save_draft', { args }),
+  deleteDraft: (draftId: number) => invoke('delete_draft', { draftId }),
   queueSend: (draftId: number) =>
     invoke<{ actionId: number; draftId: number; dispatchAt: number }>('queue_send', { draftId }),
   searchMessages: (query: string, limit = 100) =>

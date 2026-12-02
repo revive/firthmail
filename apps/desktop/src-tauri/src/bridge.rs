@@ -744,6 +744,12 @@ pub async fn save_draft(engine: State<'_, Engine>, args: SaveDraftArgs) -> Engin
     engine.core.save_draft(args).await.map_err(err)
 }
 
+/// Throw a draft away（放弃写信时清掉自动保存的草稿）。
+#[tauri::command]
+pub async fn delete_draft(engine: State<'_, Engine>, draft_id: i64) -> EngineResult<()> {
+    engine.core.delete_draft(draft_id).await.map_err(err)
+}
+
 /// Queue a saved draft to leave through the engine's send queue (the
 /// user-configurable undo delay applies). Returns the action tracking it.
 #[tauri::command]
