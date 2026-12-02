@@ -62,6 +62,8 @@ const AUTO_READ_DELAY_MS = 3000;
 export default function App() {
   const [accounts, setAccounts] = useState<EngineAccount[]>([]);
   const [folders, setFolders] = useState<EngineFolder[]>([]);
+  /** loadRows 里要按角色判断列表方式，用 ref 避免把 folders 放进依赖。 */
+  const foldersRef = useRef<EngineFolder[]>([]);
   const [folderId, setFolderId] = useState<number | null>(null);
   const [rows, setRows] = useState<EngineMessage[]>([]);
   /** 每个文件夹的未读数，侧栏显示成「收件箱 (12)」。 */
@@ -232,7 +234,17 @@ export default function App() {
         pairMoreRef.current = page.more;
         setNextCursor(null);
       } else {
-        const page = await api.listMessages(fid, view, PAGE_SIZE);
+        // 草稿按角色列出：同一个账户可能有多个 role=drafts 的文件夹（服务器上
+        // 既有 Drafts 也有 [Prefix]/Drafts），只按文件夹列会看不到真正的草稿。
+        const folder = foldersRef.current.find((entry) => entry.id === fid) ?? null;
+        const byRole = folder?.role === 'drafts';
+        const page = await api.listMessages(
+          byRole ? null : fid,
+          view,
+          PAGE_SIZE,
+          null,
+          byRole ? (folder?.accountId ?? null) : null,
+        );
         if (!listGate.current.current(token)) return;
         loaded = page.messages;
         setNextCursor(page.nextCursor ?? null);
@@ -358,6 +370,7 @@ export default function App() {
   const refreshFolders = useCallback(async () => {
     try {
       const fs = await api.listFolders(null);
+      foldersRef.current = fs;
       setFolders(fs);
       return fs;
     } catch (e) {
@@ -1111,7 +1124,14 @@ export default function App() {
             selectedId={selectedId}
             loadingMore={loadingMore}
             onLoadMore={() => void loadMore()}
-            onSelect={(id) => openMessage(id)}
+            onSelect={(id) => {
+              // 内嵌回复盖在阅读区上；点别的邮件时先把它收起来（草稿已经存过），
+              // 否则看起来像"点了没反应"。
+              setCompose((current) =>
+                current?.inline && current.original?.id !== id ? null : current,
+              );
+              void openMessage(id);
+            }}
             onContextMenu={(id, event) => {
               const row = rows.find((message) => message.id === id);
               openMessageMenu(id, row?.isRead ?? false, event);

@@ -92,8 +92,8 @@ export const api = {
   /** Mark every message in a folder read (locally now, on the server queued). */
   markFolderRead: (folderId: number, view: string) =>
     invoke<{ actionIds: number[] }>('mark_folder_read', { folderId, view }),
-  listMessages: (folderId: number | null, view = 'all', limit = 100, cursor: { date: number; messageId: number } | null = null) =>
-    invoke<EnginePage>('list_messages', { view, accountId: null, folderId, cursor, limit }),
+  listMessages: (folderId: number | null, view = 'all', limit = 100, cursor: { date: number; messageId: number } | null = null, accountId: number | null = null) =>
+    invoke<EnginePage>('list_messages', { view, accountId, folderId, cursor, limit }),
   /** One view across several accounts (a mailbox split into IMAP + local import). */
   listMessagesMerged: (accountIds: number[], view = 'all', limit = 100, cursor: { date: number; messageId: number } | null = null) =>
     invoke<EnginePage>('list_messages_merged', { accountIds, view, cursor, limit }),
