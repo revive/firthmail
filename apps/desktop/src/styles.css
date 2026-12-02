@@ -669,6 +669,9 @@ body {
   min-height: 100%;
   padding: 12px 24px 24px;
   contain: layout paint;
+  /* 应用外壳是 user-select: none（拖拽选不中按钮文字），正文要能选中复制。 */
+  user-select: text;
+  cursor: auto;
 }
 
 /* ---- footer & toast ---- */
