@@ -10,12 +10,31 @@ export type RecipientFieldId = 'to' | 'cc' | 'bcc';
 
 const SEPARATORS = /[,;，；]/;
 
-/** 拆成一条条地址（去掉空白与空项）。 */
+/**
+ * 拆成一条条地址（去掉空白与空项）。
+ *
+ * 引号里的逗号是名字的一部分（`"Zhang, San" <z@x.com>`），不能当分隔符，
+ * 所以要按字符扫一遍而不是直接 split。
+ */
 export function parseRecipients(value: string): string[] {
-  return value
-    .split(SEPARATORS)
-    .map((entry) => entry.trim())
-    .filter(Boolean);
+  const parts: string[] = [];
+  let current = '';
+  let quoted = false;
+  for (const char of value) {
+    if (char === '"') {
+      quoted = !quoted;
+      current += char;
+      continue;
+    }
+    if (!quoted && SEPARATORS.test(char)) {
+      parts.push(current);
+      current = '';
+      continue;
+    }
+    current += char;
+  }
+  parts.push(current);
+  return parts.map((entry) => entry.trim()).filter(Boolean);
 }
 
 /** 拼回一个用逗号分隔的字符串。 */
@@ -55,6 +74,31 @@ export interface RecipientValues {
   to: string;
   cc: string;
   bcc: string;
+}
+
+/** 发送时用的「名字 + 地址」。 */
+export interface ParsedRecipient {
+  name: string | null;
+  email: string;
+}
+
+/**
+ * 把字段里的文本拆成收件人。
+ *
+ * 一条里面可能是 `名字 <a@b>`（地址簿选出来的气泡就是这个形式），也可能只是
+ * 一个地址。不能按空白拆——那样 "张三 <a@b>" 会变成 "张三" 和 "<a@b>" 两个
+ * 收件人，服务端直接拒信。没有 @ 的片段（例如没写完的输入）直接丢掉。
+ */
+export function parseAddressList(value: string): ParsedRecipient[] {
+  const out: ParsedRecipient[] = [];
+  for (const entry of parseRecipients(value)) {
+    const angled = /^(.*?)\s*<([^>]+)>\s*$/.exec(entry);
+    const email = (angled ? angled[2] : entry).trim();
+    if (!email.includes('@')) continue;
+    const rawName = angled ? angled[1].trim().replace(/^["']|["']$/g, '').trim() : '';
+    out.push({ name: rawName || null, email });
+  }
+  return out;
 }
 
 /** 两条是不是同一个收件人：按地址比较（忽略大小写与显示名）。 */

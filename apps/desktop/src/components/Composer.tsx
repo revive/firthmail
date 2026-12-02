@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type SaveDraftInput } from '../api';
 import RecipientInput from './RecipientInput';
-import { moveRecipient, type RecipientFieldId } from '../recipients';
+import { moveRecipient, parseAddressList, type RecipientFieldId } from '../recipients';
 import type { Contact } from '../addressBook';
 import type { EngineMessageDetail } from '../types';
 
@@ -127,7 +127,25 @@ export function ComposeForm({
    * 主动放弃时才调用 delete_draft。
    */
   // 编辑已有草稿时，之后每次保存都更新这一条，而不是再建一份。
-  const [draftId, setDraftId] = useState<number | null>(draft?.draftId ?? null);
+  // id 放在 ref 里：自动保存和发送是异步的，state 可能还没刷新，
+  // 拿旧值去保存会多建一份草稿。
+  const draftIdRef = useRef<number | null>(draft?.draftId ?? null);
+  const rememberDraftId = (id: number) => {
+    draftIdRef.current = id;
+  };
+  /**
+   * 所有草稿写入都排在这一条链上。自动保存和发送前的保存如果各自并发，
+   * 先发的旧内容可能后落库，发出邮件就会是旧版本。
+   */
+  const saveChainRef = useRef<Promise<number>>(Promise.resolve(0));
+  const enqueueSave = (args: SaveDraftInput) => {
+    const next = saveChainRef.current.then(
+      () => api.saveDraft(args),
+      () => api.saveDraft(args),
+    );
+    saveChainRef.current = next;
+    return next;
+  };
   const dirtyRef = useRef(false);
   /** 已经发送或放弃：之后不再自动保存。 */
   const closedRef = useRef(false);
@@ -152,17 +170,13 @@ export function ComposeForm({
         : '新邮件';
   const inline = onPopOut != null;
 
-  const addresses = (value: string) =>
-    value
-      .split(/[,;\s]+/)
-      .map((part) => part.trim())
-      .filter(Boolean)
-      .map((email) => ({ name: null, email }));
+  /** 收件人字段 → 发送用的地址；名字 <地址> 是一条，不能按空白拆开。 */
+  const addresses = (value: string) => parseAddressList(value);
 
   /** 当前编辑内容的草稿参数（自动保存与发送共用）。 */
   const draftArgs = useCallback(
     (): SaveDraftInput => ({
-      draftId,
+      draftId: draftIdRef.current,
       accountId: accountId ?? 0,
       from: null,
       to: addresses(to),
@@ -178,7 +192,7 @@ export function ComposeForm({
       requestReadReceipt: false,
       importance: 'normal',
     }),
-    [accountId, to, cc, bcc, subject, body, mode, original, draftId],
+    [accountId, to, cc, bcc, subject, body, mode, original],
   );
 
   /** 上一次成功保存时的内容，用来避免同样的内容重复保存。 */
@@ -189,9 +203,9 @@ export function ComposeForm({
     try {
       const args = draftArgs();
       const snapshot = JSON.stringify(args);
-      const id = await api.saveDraft(args);
+      const id = await enqueueSave(args);
       savedSnapshotRef.current = snapshot;
-      setDraftId(id);
+      rememberDraftId(id);
       setSavedAt(Date.now());
       setSaveError(null);
     } catch (e) {
@@ -211,7 +225,9 @@ export function ComposeForm({
 
   const discard = async () => {
     closedRef.current = true;
-    const id = draftId;
+    // 有在途的自动保存就先让它落库，再把草稿删掉，别删完又被写回来。
+    await saveChainRef.current.catch(() => {});
+    const id = draftIdRef.current;
     if (id != null) {
       // 已经不存在（比如在别处删掉了）也无所谓。
       await api.deleteDraft(id).catch(() => {});
@@ -233,9 +249,11 @@ export function ComposeForm({
     closedRef.current = true;
     setBusy(true);
     try {
-      // 用当前内容覆盖草稿，再交给发送队列；引擎会把这份草稿转成已发送邮件。
-      const savedId = await api.saveDraft(draftArgs());
-      setDraftId(savedId);
+      // 先等在途的自动保存排完，再用当前内容写一次，最后才交给发送队列；
+      // 否则刚改完就点发送，可能发出的是上一次自动保存的旧内容。
+      await saveChainRef.current.catch(() => {});
+      const savedId = await enqueueSave(draftArgs());
+      rememberDraftId(savedId);
       await api.queueSend(savedId);
       onSent('邮件已进入发送队列（状态栏可看进度，引擎带撤销延迟）');
     } catch (e) {

@@ -8,6 +8,7 @@ import {
   addRecipient,
   joinRecipients,
   moveRecipient,
+  parseAddressList,
   parseRecipients,
   recipientEmail,
   recipientLabel,
@@ -78,4 +79,19 @@ test('a field name is never treated as an address', () => {
   const values = { to: 'a@x.com', cc: '', bcc: '' };
   assert.deepEqual(moveRecipient(values, 'to', 'cc', 'cc'), values);
   assert.deepEqual(moveRecipient(values, 'to', 'cc', 'bcc'), values);
+});
+
+test('a chip with a display name parses into one recipient, not two', () => {
+  assert.deepEqual(parseAddressList('张三 <z@x.com>'), [{ name: '张三', email: 'z@x.com' }]);
+  assert.deepEqual(parseAddressList('"Zhang, San" <z@x.com>'), [
+    { name: 'Zhang, San', email: 'z@x.com' },
+  ]);
+});
+
+test('bare addresses and several entries parse, half-typed text is dropped', () => {
+  assert.deepEqual(parseAddressList('a@x.com, 李四 <l@y.org>; half-typed'), [
+    { name: null, email: 'a@x.com' },
+    { name: '李四', email: 'l@y.org' },
+  ]);
+  assert.deepEqual(parseAddressList(''), []);
 });
