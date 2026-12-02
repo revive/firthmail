@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import {
   addRecipient,
   joinRecipients,
+  moveRecipient,
   parseRecipients,
   recipientEmail,
   recipientLabel,
@@ -41,4 +42,33 @@ test('adding is idempotent by address, keeping names', () => {
   assert.equal(addRecipient('a@x.com', 'b@y.com'), 'a@x.com, b@y.com');
   assert.equal(addRecipient('a@x.com', 'A@X.COM'), 'a@x.com');
   assert.equal(addRecipient('', '张三 <z@x.com>'), '张三 <z@x.com>');
+});
+
+test('moving a chip leaves it in exactly one field', () => {
+  const moved = moveRecipient(
+    { to: 'a@x.com, b@y.com', cc: '', bcc: '' },
+    'to',
+    'cc',
+    'a@x.com',
+  );
+  assert.equal(moved.to, 'b@y.com');
+  assert.equal(moved.cc, 'a@x.com');
+  assert.equal(moved.bcc, '');
+});
+
+test('moving matches by address, so a different display name still moves once', () => {
+  const moved = moveRecipient({ to: '张三 <z@x.com>', cc: '', bcc: '' }, 'to', 'cc', 'z@x.com');
+  assert.equal(moved.to, '');
+  assert.equal(moved.cc, 'z@x.com');
+});
+
+test('moving into a field that already has the address does not duplicate it', () => {
+  const moved = moveRecipient({ to: 'a@x.com', cc: 'A@X.COM', bcc: '' }, 'to', 'cc', 'a@x.com');
+  assert.equal(moved.to, '');
+  assert.equal(moved.cc, 'A@X.COM');
+});
+
+test('moving onto the same field changes nothing', () => {
+  const values = { to: 'a@x.com', cc: '', bcc: '' };
+  assert.deepEqual(moveRecipient(values, 'to', 'to', 'a@x.com'), values);
 });

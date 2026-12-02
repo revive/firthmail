@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import RecipientInput from './RecipientInput';
-import { addRecipient, removeRecipient, type RecipientFieldId } from '../recipients';
+import { moveRecipient, type RecipientFieldId } from '../recipients';
 import type { Contact } from '../addressBook';
 import type { EngineMessageDetail } from '../types';
 
@@ -88,16 +88,11 @@ export function ComposeForm({
   const [cc, setCc] = useState(() => initialCc(mode, replyAll, original, ownAddress));
   const [bcc, setBcc] = useState('');
   /** 把一条地址从一个收件人字段挪到另一个（拖拽用）。 */
-  const setField = (field: RecipientFieldId, next: string) => {
-    if (field === 'to') setTo(next);
-    else if (field === 'cc') setCc(next);
-    else setBcc(next);
-  };
   const transfer = (text: string, from: RecipientFieldId, to: RecipientFieldId) => {
-    if (from === to) return;
-    const values: Record<RecipientFieldId, string> = { to, cc, bcc };
-    setField(from, removeRecipient(values[from], text));
-    setField(to, addRecipient(values[to], text));
+    const next = moveRecipient({ to, cc, bcc }, from, to, text);
+    setTo(next.to);
+    setCc(next.cc);
+    setBcc(next.bcc);
   };
   const [subject, setSubject] = useState(() => subjectOf(mode, original));
   const [body, setBody] = useState(() => quotes(original));

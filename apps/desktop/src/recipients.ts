@@ -49,3 +49,40 @@ export function addRecipient(value: string, text: string): string {
   if (list.some((existing) => existing.toLowerCase() === entry.toLowerCase())) return value;
   return joinRecipients([...list, entry]);
 }
+
+/** 三个收件人字段的当前值。 */
+export interface RecipientValues {
+  to: string;
+  cc: string;
+  bcc: string;
+}
+
+/** 两条是不是同一个收件人：按地址比较（忽略大小写与显示名）。 */
+export function sameRecipient(a: string, b: string): boolean {
+  return recipientEmail(a).toLowerCase() === recipientEmail(b).toLowerCase();
+}
+
+/**
+ * 把一条地址从 `from` 挪到 `to`。
+ *
+ * 来源按地址（而不是整条文本）删除，避免显示名写法不同导致删不掉；目标里
+ * 已经有这个地址就不再追加——所以拖动之后它只会出现在目标字段里一次。
+ */
+export function moveRecipient(
+  values: RecipientValues,
+  from: RecipientFieldId,
+  to: RecipientFieldId,
+  text: string,
+): RecipientValues {
+  if (from === to) return values;
+  const source = parseRecipients(values[from]).filter((entry) => !sameRecipient(entry, text));
+  const target = parseRecipients(values[to]);
+  const already = target.some((entry) => sameRecipient(entry, text));
+  const nextTarget = already ? target : [...target, text.trim()];
+  return {
+    ...values,
+    [from]: joinRecipients(source),
+    [to]: joinRecipients(nextTarget),
+  };
+}
+
