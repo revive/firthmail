@@ -104,7 +104,7 @@ export default function App() {
     y: number;
     target:
       | { kind: 'folder'; folder: EngineFolder }
-      | { kind: 'message'; isRead: boolean }
+      | { kind: 'message'; isRead: boolean; isDraft: boolean }
       | { kind: 'text'; selected: string };
   } | null>(null);
   /**
@@ -858,10 +858,10 @@ export default function App() {
    * 再弹出菜单。`isRead` 一起记下来，菜单文案不会因为正文还没加载而用错。
    */
   const openMessageMenu = useCallback(
-    (id: number, isRead: boolean, event: MouseEvent) => {
+    (id: number, isRead: boolean, isDraft: boolean, event: MouseEvent) => {
       selectedRef.current = id;
       void openMessage(id);
-      setMenu({ x: event.clientX, y: event.clientY, target: { kind: 'message', isRead } });
+      setMenu({ x: event.clientX, y: event.clientY, target: { kind: 'message', isRead, isDraft } });
     },
     [openMessage],
   );
@@ -905,7 +905,32 @@ export default function App() {
       );
       return items;
     }
-    const { isRead } = menu.target;
+    const { isRead, isDraft } = menu.target;
+    // 草稿是"待发送"，右键给发送/编辑/删除，和普通邮件不一样。
+    if (isDraft) {
+      const id = selectedRef.current;
+      return [
+        {
+          label: '发送',
+          onSelect: () => {
+            if (id != null) void sendDraft(id);
+          },
+        },
+        {
+          label: '编辑',
+          onSelect: () => {
+            if (id != null) void editDraft(id);
+          },
+        },
+        {
+          label: '删除',
+          danger: true,
+          onSelect: () => {
+            if (id != null) void deleteDraftMessage(id);
+          },
+        },
+      ];
+    }
     return [
       {
         label: isRead ? '标为未读' : '标为已读',
@@ -914,7 +939,18 @@ export default function App() {
       { label: '归档', onSelect: () => void archiveSelected() },
       { label: '删除', shortcut: 'Delete', danger: true, onSelect: () => void deleteSelected() },
     ];
-  }, [menu, markFolderRead, syncNow, setRead, archiveSelected, deleteSelected, showToast]);
+  }, [
+    menu,
+    markFolderRead,
+    syncNow,
+    setRead,
+    archiveSelected,
+    deleteSelected,
+    showToast,
+    sendDraft,
+    editDraft,
+    deleteDraftMessage,
+  ]);
 
   // The keyboard map. Delete first: that is the one this client exists to
   // get right.
@@ -1101,6 +1137,7 @@ export default function App() {
       <MailToolbar
         hasSelection={selectedId != null && !compose}
         isRead={body?.isRead ?? true}
+        draftSelected={body?.isDraft ?? false}
         canEmpty={canEmpty}
         onNew={startNew}
         onDelete={() => void deleteSelected()}
@@ -1176,7 +1213,7 @@ export default function App() {
             }}
             onContextMenu={(id, event) => {
               const row = rows.find((message) => message.id === id);
-              openMessageMenu(id, row?.isRead ?? false, event);
+              openMessageMenu(id, row?.isRead ?? false, row?.isDraft ?? false, event);
             }}
           />
         </div>
@@ -1194,7 +1231,9 @@ export default function App() {
               if (body) void setRead(toggledReadState(body.isRead));
             }}
             onContextMenu={
-              body ? (event) => openMessageMenu(body.id, body.isRead, event) : undefined
+              body
+                ? (event) => openMessageMenu(body.id, body.isRead, body.isDraft, event)
+                : undefined
             }
             onCopied={(text) => showToast(`已复制：${text}`)}
             onComposeAddress={startNewTo}

@@ -116,6 +116,8 @@ interface Props {
   /** A message is selected, so mail actions apply. */
   hasSelection: boolean;
   isRead: boolean;
+  /** 选中的是草稿：回复/转发/归档对它没有意义。 */
+  draftSelected?: boolean;
   /** The open folder is Trash or Junk, so it can be emptied. */
   canEmpty: boolean;
   onNew: () => void;
@@ -136,6 +138,7 @@ interface Props {
 export default function MailToolbar({
   hasSelection,
   isRead,
+  draftSelected = false,
   canEmpty,
   onNew,
   onDelete,
@@ -161,7 +164,7 @@ export default function MailToolbar({
         <Icon name="delete" />
         <span>删除</span>
       </button>
-      <button className="toolbar-btn" onClick={onArchive} disabled={!hasSelection} title="归档">
+      <button className="toolbar-btn" onClick={onArchive} disabled={!hasSelection || draftSelected} title="归档">
         <Icon name="archive" />
         <span>归档</span>
       </button>
@@ -175,20 +178,20 @@ export default function MailToolbar({
         <span>清空</span>
       </button>
       <span className="toolbar-sep" />
-      <button className="toolbar-btn" onClick={onReply} disabled={!hasSelection} title="回复（Ctrl+R）">
+      <button className="toolbar-btn" onClick={onReply} disabled={!hasSelection || draftSelected} title="回复（Ctrl+R）">
         <Icon name="reply" />
         <span>回复</span>
       </button>
       <button
         className="toolbar-btn"
         onClick={onReplyAll}
-        disabled={!hasSelection}
+        disabled={!hasSelection || draftSelected}
         title="全部回复（Ctrl+Shift+R）"
       >
         <Icon name="replyAll" />
         <span>全部回复</span>
       </button>
-      <button className="toolbar-btn" onClick={onForward} disabled={!hasSelection} title="转发（Ctrl+F）">
+      <button className="toolbar-btn" onClick={onForward} disabled={!hasSelection || draftSelected} title="转发（Ctrl+F）">
         <Icon name="forward" />
         <span>转发</span>
       </button>
@@ -196,7 +199,7 @@ export default function MailToolbar({
       <button
         className="toolbar-btn"
         onClick={onToggleRead}
-        disabled={!hasSelection}
+        disabled={!hasSelection || draftSelected}
         title={isRead ? '标为未读（Ctrl+U）' : '标为已读（Ctrl+Q）'}
       >
         <Icon name="read" />
