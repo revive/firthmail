@@ -6,6 +6,7 @@ import { test } from 'node:test';
 
 import {
   addRecipient,
+  formatRecipient,
   joinRecipients,
   moveRecipient,
   parseAddressList,
@@ -94,4 +95,48 @@ test('bare addresses and several entries parse, half-typed text is dropped', () 
     { name: '李四', email: 'l@y.org' },
   ]);
   assert.deepEqual(parseAddressList(''), []);
+});
+
+test('an unquoted name with a comma is still one recipient', () => {
+  assert.deepEqual(parseRecipients('Zhang, San <z@x.com>'), ['Zhang, San <z@x.com>']);
+  assert.deepEqual(parseAddressList('Zhang, San <z@x.com>'), [
+    { name: 'Zhang, San', email: 'z@x.com' },
+  ]);
+});
+
+test('names with separators are quoted, and survive a round trip', () => {
+  assert.equal(formatRecipient('张三', 'z@x.com'), '张三 <z@x.com>');
+  assert.equal(formatRecipient('Zhang, San', 'z@x.com'), '"Zhang, San" <z@x.com>');
+  assert.equal(formatRecipient(null, 'z@x.com'), 'z@x.com');
+  for (const name of ['张三', 'Zhang, San', 'Li; Si']) {
+    const text = formatRecipient(name, 'z@x.com');
+    assert.deepEqual(parseAddressList(text), [{ name, email: 'z@x.com' }], text);
+  }
+});
+
+test('real address-book names stay one recipient each', () => {
+  const entries: [string, string][] = [
+    ['Kai Yuan', 'yuankai@sjtu.edu.cn'],
+    ['Yang Zhang', 'yangzhangsdu@email.sdu.edu.cn'],
+    ['倪邦辉(Ni Banghui)', 'nbh@sjtu.edu.cn'],
+    ['石井花', 'jhshi87@sjtu.edu.cn'],
+  ];
+  for (const [name, email] of entries) {
+    const text = formatRecipient(name, email);
+    assert.deepEqual(parseAddressList(text), [{ name, email }], text);
+  }
+  // 三个一起放进收件人栏
+  const field = entries.map(([name, email]) => formatRecipient(name, email)).join(', ');
+  assert.equal(parseAddressList(field).length, entries.length);
+});
+
+test('legacy split names are merged back with their address', () => {
+  // 名字和 <地址> 之间被逗号分开的老数据
+  assert.deepEqual(parseAddressList('石井花, <jhshi87@sjtu.edu.cn>'), [
+    { name: '石井花', email: 'jhshi87@sjtu.edu.cn' },
+  ]);
+  // 名字里真的有逗号时（没加引号）也仍然是一条
+  assert.deepEqual(parseAddressList('Kai, Yuan <k@x.com>'), [
+    { name: 'Kai, Yuan', email: 'k@x.com' },
+  ]);
 });

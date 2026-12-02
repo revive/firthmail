@@ -26,7 +26,10 @@ export function parseRecipients(value: string): string[] {
       current += char;
       continue;
     }
-    if (!quoted && SEPARATORS.test(char)) {
+    // 只有在当前这段已经像个完整地址（有 @ 或以 > 结尾）时，分隔符才算分隔符。
+    // 这样 `Zhang, San <z@x.com>` 不会被那个逗号劈成两条。
+    const complete = current.includes('@') || current.trimEnd().endsWith('>');
+    if (!quoted && complete && SEPARATORS.test(char)) {
       parts.push(current);
       current = '';
       continue;
@@ -35,6 +38,21 @@ export function parseRecipients(value: string): string[] {
   }
   parts.push(current);
   return parts.map((entry) => entry.trim()).filter(Boolean);
+}
+
+/**
+ * 拼成收件人字段里的写法 `名字 <地址>`。
+ *
+ * 名字里带逗号、分号、尖括号时要加引号，否则再解析回来会被拆成两条。
+ */
+export function formatRecipient(name: string | null | undefined, email: string): string {
+  const label = (name ?? '').trim();
+  if (!label) return email;
+  const needsQuotes = /[",;<>]/.test(label);
+  if (!needsQuotes) return `${label} <${email}>`;
+  // 名字里本来就有引号时不加引号（少见，宁可原样保留也不要拼出错误语法）。
+  if (label.includes('"')) return `${label} <${email}>`;
+  return `"${label}" <${email}>`;
 }
 
 /** 拼回一个用逗号分隔的字符串。 */
@@ -91,11 +109,31 @@ export interface ParsedRecipient {
  */
 export function parseAddressList(value: string): ParsedRecipient[] {
   const out: ParsedRecipient[] = [];
-  for (const entry of parseRecipients(value)) {
+  const parts = parseRecipients(value);
+  // 老版本可能把 `名字 <地址>` 存成了两条（"Kai" 和 "Yuan <a@b>"）；
+  // 解析时把这种光秃秃的名字并回后面那条带尖括号的地址。
+  const merged: string[] = [];
+  for (const part of parts) {
+    const last = merged[merged.length - 1];
+    if (last !== undefined && !last.includes('@') && part.includes('<')) {
+      // 去掉两段之间残留的分隔符（"石井花," + "<a@b>"）。
+      const trimmed = last.replace(/[,;，；]\s*$/, '').trim();
+      merged[merged.length - 1] = `${trimmed} ${part}`;
+    } else {
+      merged.push(part);
+    }
+  }
+  for (const entry of merged) {
     const angled = /^(.*?)\s*<([^>]+)>\s*$/.exec(entry);
     const email = (angled ? angled[2] : entry).trim();
     if (!email.includes('@')) continue;
-    const rawName = angled ? angled[1].trim().replace(/^["']|["']$/g, '').trim() : '';
+    const rawName = angled
+      ? angled[1]
+          .trim()
+          .replace(/^["']|["']$/g, '')
+          .replace(/[,;，；]\s*$/, '')
+          .trim()
+      : '';
     out.push({ name: rawName || null, email });
   }
   return out;

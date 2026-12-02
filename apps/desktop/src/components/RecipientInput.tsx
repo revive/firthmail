@@ -3,6 +3,7 @@ import { suggest, type Contact } from '../addressBook';
 import { startRecipientDrag } from '../recipientDrag';
 import {
   addRecipient,
+  formatRecipient,
   parseRecipients,
   recipientLabel,
   removeRecipient,
@@ -62,7 +63,7 @@ export default function RecipientInput({
   };
 
   const pick = (contact: Contact) => {
-    commit(contact.name ? `${contact.name} <${contact.email}>` : contact.email);
+    commit(formatRecipient(contact.name, contact.email));
   };
 
   return (

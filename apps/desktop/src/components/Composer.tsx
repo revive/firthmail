@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, type SaveDraftInput } from '../api';
 import RecipientInput from './RecipientInput';
-import { moveRecipient, parseAddressList, type RecipientFieldId } from '../recipients';
+import { formatRecipient, moveRecipient, parseAddressList, type RecipientFieldId } from '../recipients';
 import type { Contact } from '../addressBook';
 import type { EngineMessageDetail } from '../types';
 
@@ -92,7 +92,7 @@ export function ComposeForm({
 }: FormProps) {
   /** `名字 <地址>` 形式，和输入框里的写法一致。 */
   const asRecipients = (list: { name: string | null; email: string }[]) =>
-    list.map((entry) => (entry.name ? `${entry.name} <${entry.email}>` : entry.email)).join(', ');
+    list.map((entry) => formatRecipient(entry.name, entry.email)).join(', ');
   const [to, setTo] = useState(() =>
     draft ? asRecipients(draft.to) : initialTo(mode, original, initialToAddress),
   );
