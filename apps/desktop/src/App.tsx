@@ -10,7 +10,7 @@ import ImportModal from './components/ImportModal';
 import MailToolbar from './components/MailToolbar';
 import MessageList from './components/MessageList';
 import ReadingPane from './components/ReadingPane';
-import { api } from './api';
+import { api, type SaveDraftInput } from './api';
 import {
   autoReadDue,
   readActionKind,
@@ -120,6 +120,8 @@ export default function App() {
     original: EngineMessageDetail | null;
     /** 新邮件预填的收件人（点邮件地址进来时）。 */
     initialTo?: string;
+    /** 编辑已有草稿时带上的完整内容。 */
+    draft?: SaveDraftInput | null;
   } | null>(null);
 
   const folderIdRef = useRef<number | null>(null);
@@ -677,6 +679,46 @@ export default function App() {
     [showToast],
   );
 
+  /** 发送一封草稿（直接进发送队列）。 */
+  const sendDraft = useCallback(
+    async (id: number) => {
+      try {
+        await api.queueSend(id);
+        showToast('草稿已进入发送队列');
+        await reloadCurrent();
+        refreshUnread();
+      } catch (e) {
+        setStatus(String(e));
+      }
+    },
+    [reloadCurrent, refreshUnread, showToast],
+  );
+
+  /** 继续编辑一封草稿：读回完整内容（含密送）再打开写信窗口。 */
+  const editDraft = useCallback(async (id: number) => {
+    try {
+      const draft = await api.getDraft(id);
+      setCompose({ mode: draft.mode ?? 'new', replyAll: false, inline: false, original: null, draft });
+    } catch (e) {
+      setStatus(String(e));
+    }
+  }, []);
+
+  /** 删除一封草稿（进废纸篓，可恢复）。 */
+  const deleteDraftMessage = useCallback(
+    async (id: number) => {
+      try {
+        await api.performAction({ kind: 'trash', target: { messages: [id] } });
+        await reloadCurrent();
+        refreshUnread();
+        setStatus('已删除草稿');
+      } catch (e) {
+        setStatus(String(e));
+      }
+    },
+    [reloadCurrent, refreshUnread],
+  );
+
   const reply = useCallback(
     (all = false) => {
       if (!body) {
@@ -1156,6 +1198,9 @@ export default function App() {
             }
             onCopied={(text) => showToast(`已复制：${text}`)}
             onComposeAddress={startNewTo}
+            onSendDraft={() => selectedId != null && void sendDraft(selectedId)}
+            onEditDraft={() => selectedId != null && void editDraft(selectedId)}
+            onDeleteDraft={() => selectedId != null && void deleteDraftMessage(selectedId)}
             onAddToBook={(address) => void addToBook(address)}
             onNotice={(text) => showToast(text)}
             onTextMenu={(x, y, selected) =>
@@ -1172,6 +1217,7 @@ export default function App() {
               accountId={compose.original?.accountId ?? accounts[0]?.id ?? null}
               ownAddress={ownAddress}
               initialToAddress={compose.initialTo}
+              draft={compose.draft ?? null}
               contacts={contacts}
               onDiscard={() => setCompose(null)}
               onSent={(text) => {

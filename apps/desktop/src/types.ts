@@ -67,6 +67,8 @@ export interface EngineMessageDetail {
   date: number;
   isRead: boolean;
   isStarred: boolean;
+  /** 草稿在阅读区用另一套按钮（发送 / 编辑 / 删除）。 */
+  isDraft: boolean;
   htmlBody?: string | null;
   textBody?: string | null;
   attachments: EngineAttachment[];

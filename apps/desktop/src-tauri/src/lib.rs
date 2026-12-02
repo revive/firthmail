@@ -83,6 +83,7 @@ pub fn run() {
             bridge::cancel_import,
             bridge::save_draft,
             bridge::delete_draft,
+            bridge::get_draft,
             bridge::queue_send,
             bridge::search_messages,
             bridge::diag,

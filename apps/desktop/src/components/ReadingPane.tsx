@@ -15,6 +15,10 @@ interface Props {
   onForward: () => void;
   onDelete: () => void;
   onArchive: () => void;
+  /** 草稿的三个动作：发送、继续编辑、删除。 */
+  onSendDraft?: () => void;
+  onEditDraft?: () => void;
+  onDeleteDraft?: () => void;
   onToggleRead: () => void;
   onContextMenu?: (event: MouseEvent) => void;
   /** 复制地址后回显一句（状态栏/吐司）。 */
@@ -40,6 +44,9 @@ export default function ReadingPane({
   onForward,
   onDelete,
   onArchive,
+  onSendDraft,
+  onEditDraft,
+  onDeleteDraft,
   onToggleRead,
   onContextMenu,
   onCopied,
@@ -151,6 +158,20 @@ export default function ReadingPane({
           </div>
           <div className="reading-side">
             <div className="reading-actions">
+              {message.isDraft ? (
+                <>
+                  <button className="primary" onClick={onSendDraft} title="发送这封草稿">
+                    发送
+                  </button>
+                  <button onClick={onEditDraft} title="继续编辑这封草稿">
+                    编辑
+                  </button>
+                  <button className="danger" onClick={onDeleteDraft} title="删除这封草稿">
+                    删除
+                  </button>
+                </>
+              ) : (
+                <>
               <button onClick={onReply} title="回复（Ctrl+R）">
                 <Icon name="reply" />
                 回复
@@ -205,6 +226,8 @@ export default function ReadingPane({
                   </div>
                 )}
               </div>
+                </>
+              )}
             </div>
             <div className="meta-date">
               {date.toLocaleString('zh-CN', {

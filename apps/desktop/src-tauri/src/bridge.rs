@@ -750,6 +750,15 @@ pub async fn delete_draft(engine: State<'_, Engine>, draft_id: i64) -> EngineRes
     engine.core.delete_draft(draft_id).await.map_err(err)
 }
 
+/// 读回一封草稿的完整可编辑内容（含密送），用来继续编辑。
+#[tauri::command]
+pub async fn get_draft(
+    engine: State<'_, Engine>,
+    draft_id: i64,
+) -> EngineResult<SaveDraftArgs> {
+    engine.core.get_draft(draft_id).await.map_err(err)
+}
+
 /// Queue a saved draft to leave through the engine's send queue (the
 /// user-configurable undo delay applies). Returns the action tracking it.
 #[tauri::command]

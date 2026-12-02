@@ -64,6 +64,8 @@ interface FormProps {
   initialToAddress?: string;
   /** 地址簿，用来给收件人补全。 */
   contacts?: Contact[];
+  /** 继续编辑已有草稿：用它的内容预填，保存时更新同一条。 */
+  draft?: SaveDraftInput | null;
   onDiscard: () => void;
   onSent: (text: string) => void;
   /** Inline replies can pop out into their own window; absent when already one. */
@@ -83,13 +85,21 @@ export function ComposeForm({
   ownAddress = null,
   initialToAddress,
   contacts = [],
+  draft = null,
   onDiscard,
   onSent,
   onPopOut,
 }: FormProps) {
-  const [to, setTo] = useState(() => initialTo(mode, original, initialToAddress));
-  const [cc, setCc] = useState(() => initialCc(mode, replyAll, original, ownAddress));
-  const [bcc, setBcc] = useState('');
+  /** `名字 <地址>` 形式，和输入框里的写法一致。 */
+  const asRecipients = (list: { name: string | null; email: string }[]) =>
+    list.map((entry) => (entry.name ? `${entry.name} <${entry.email}>` : entry.email)).join(', ');
+  const [to, setTo] = useState(() =>
+    draft ? asRecipients(draft.to) : initialTo(mode, original, initialToAddress),
+  );
+  const [cc, setCc] = useState(() =>
+    draft ? asRecipients(draft.cc) : initialCc(mode, replyAll, original, ownAddress),
+  );
+  const [bcc, setBcc] = useState(() => (draft ? asRecipients(draft.bcc) : ''));
   /**
    * 把一条地址从一个收件人字段挪到另一个（拖拽用）。
    *
@@ -102,8 +112,8 @@ export function ComposeForm({
     setCc(next.cc);
     setBcc(next.bcc);
   };
-  const [subject, setSubject] = useState(() => subjectOf(mode, original));
-  const [body, setBody] = useState(() => quotes(original));
+  const [subject, setSubject] = useState(() => draft?.subject ?? subjectOf(mode, original));
+  const [body, setBody] = useState(() => draft?.bodyText ?? quotes(original));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -116,7 +126,8 @@ export function ComposeForm({
    * 发送时引擎会把这份草稿转换成已发送邮件并删掉草稿记录，无需再手动清理；
    * 主动放弃时才调用 delete_draft。
    */
-  const [draftId, setDraftId] = useState<number | null>(null);
+  // 编辑已有草稿时，之后每次保存都更新这一条，而不是再建一份。
+  const [draftId, setDraftId] = useState<number | null>(draft?.draftId ?? null);
   const dirtyRef = useRef(false);
   /** 已经发送或放弃：之后不再自动保存。 */
   const closedRef = useRef(false);
@@ -130,8 +141,15 @@ export function ComposeForm({
     setDirty(true);
   };
 
-  const title =
-    mode === 'reply' ? (replyAll ? '全部回复' : '回复') : mode === 'forward' ? '转发' : '新邮件';
+  const title = draft
+    ? '草稿'
+    : mode === 'reply'
+      ? replyAll
+        ? '全部回复'
+        : '回复'
+      : mode === 'forward'
+        ? '转发'
+        : '新邮件';
   const inline = onPopOut != null;
 
   const addresses = (value: string) =>

@@ -18,6 +18,7 @@ function detail(id: number, text = 'hello'): EngineMessageDetail {
     date: id,
     isRead: false,
     isStarred: false,
+    isDraft: false,
     htmlBody: null,
     textBody: text,
     attachments: [],
