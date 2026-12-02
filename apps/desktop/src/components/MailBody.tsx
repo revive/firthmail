@@ -9,6 +9,8 @@ interface Props {
   text: string | null;
   /** 正文里点了链接：交给外部（系统浏览器）打开。 */
   onOpenLink: (href: string) => void;
+  /** 选中文字后右键：由外层弹出「复制」菜单。 */
+  onTextMenu?: (x: number, y: number, selected: string) => void;
 }
 
 /** 正文的基础排版放进 Shadow DOM，邮件自带的 CSS 也就改不到应用本身。 */
@@ -32,7 +34,7 @@ const BASE_STYLE = `
  * 邮件正文。渲染在 Shadow DOM 里（邮件自带的 CSS 出不来），链接不在这里打开：
  * 点任何链接都拦下来交给 `onOpenLink`，由外层用系统默认浏览器打开。
  */
-export default function MailBody({ html, text, onOpenLink }: Props) {
+export default function MailBody({ html, text, onOpenLink, onTextMenu }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<ShadowRoot | null>(null);
 
@@ -73,11 +75,23 @@ export default function MailBody({ html, text, onOpenLink }: Props) {
     };
     root.addEventListener('click', onClick);
     root.addEventListener('auxclick', onAuxClick);
+    // 选中文字时右键：弹「复制」而不是邮件菜单（事件会继续往上冒，
+    // 所以这里要停住，否则外层还会再弹一个邮件菜单）。
+    const onContextMenu = (event: Event) => {
+      const selected = window.getSelection()?.toString() ?? '';
+      if (!selected.trim()) return;
+      const mouse = event as MouseEvent;
+      event.preventDefault();
+      event.stopPropagation();
+      onTextMenu?.(mouse.clientX, mouse.clientY, selected);
+    };
+    root.addEventListener('contextmenu', onContextMenu);
     return () => {
       root.removeEventListener('click', onClick);
       root.removeEventListener('auxclick', onAuxClick);
+      root.removeEventListener('contextmenu', onContextMenu);
     };
-  }, [onOpenLink]);
+  }, [onOpenLink, onTextMenu]);
 
   return <div className="reading-body" ref={hostRef} />;
 }

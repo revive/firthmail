@@ -23,6 +23,7 @@ import type { EngineAddress } from './types';
 import type { Contact } from './addressBook';
 import { RequestGate } from './selection';
 import { BodyCache } from './bodyCache';
+import { copyText } from './clipboard';
 
 /** The list view for a folder, mirroring the engine app's `view_for_folder`. */
 function viewForRole(role?: string | null): string {
@@ -99,7 +100,10 @@ export default function App() {
   const [menu, setMenu] = useState<{
     x: number;
     y: number;
-    target: { kind: 'folder'; folder: EngineFolder } | { kind: 'message'; isRead: boolean };
+    target:
+      | { kind: 'folder'; folder: EngineFolder }
+      | { kind: 'message'; isRead: boolean }
+      | { kind: 'text'; selected: string };
   } | null>(null);
   /**
    * The open composer. Replies and forwards start inline in the reading pane
@@ -809,6 +813,21 @@ export default function App() {
 
   const menuItems = useMemo<ContextMenuItem[]>(() => {
     if (!menu) return [];
+    // 正文里选中了文字：右键只该给「复制」。
+    if (menu.target.kind === 'text') {
+      const selected = menu.target.selected;
+      return [
+        {
+          label: '复制',
+          shortcut: 'Ctrl+C',
+          onSelect: () => {
+            void copyText(selected).then((ok) => {
+              if (ok) showToast('已复制');
+            });
+          },
+        },
+      ];
+    }
     if (menu.target.kind === 'folder') {
       const folder = menu.target.folder;
       const items: ContextMenuItem[] = [];
@@ -840,7 +859,7 @@ export default function App() {
       { label: '归档', onSelect: () => void archiveSelected() },
       { label: '删除', shortcut: 'Delete', danger: true, onSelect: () => void deleteSelected() },
     ];
-  }, [menu, markFolderRead, syncNow, setRead, archiveSelected, deleteSelected]);
+  }, [menu, markFolderRead, syncNow, setRead, archiveSelected, deleteSelected, showToast]);
 
   // The keyboard map. Delete first: that is the one this client exists to
   // get right.
@@ -1119,6 +1138,9 @@ export default function App() {
             onComposeAddress={startNewTo}
             onAddToBook={(address) => void addToBook(address)}
             onNotice={(text) => showToast(text)}
+            onTextMenu={(x, y, selected) =>
+              setMenu({ x, y, target: { kind: 'text', selected } })
+            }
           />
           {compose && (
             <ComposeForm

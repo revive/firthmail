@@ -25,6 +25,8 @@ interface Props {
   onAddToBook?: (address: EngineAddress) => void;
   /** 附件的保存结果/失败原因。 */
   onNotice?: (text: string) => void;
+  /** 正文里选中文字后右键：弹出「复制」菜单。 */
+  onTextMenu?: (x: number, y: number, selected: string) => void;
 }
 
 const initials = (m: EngineMessageDetail) =>
@@ -44,6 +46,7 @@ export default function ReadingPane({
   onComposeAddress,
   onAddToBook,
   onNotice,
+  onTextMenu,
 }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   /** 正在取/存的附件 id（取附件可能要等服务器）。 */
@@ -250,6 +253,7 @@ export default function ReadingPane({
         <MailBody
           html={message.htmlBody ?? ''}
           text={message.textBody ?? null}
+          onTextMenu={onTextMenu}
           onOpenLink={(href) => {
             void api
               .openExternal(href)
