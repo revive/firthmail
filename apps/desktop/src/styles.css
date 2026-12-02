@@ -1647,3 +1647,83 @@ body {
   white-space: nowrap;
   color: #8a8886;
 }
+
+/* ---- recipient chips ---- */
+
+.recipient-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 2px 0;
+  border-bottom: 1px solid #e1dfdd;
+  position: relative;
+}
+
+.recipient-field:focus-within {
+  border-bottom-color: #0072c6;
+}
+
+.recipient-field.drop-target {
+  background: #eef6fc;
+  outline: 1px dashed #0072c6;
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.recipient-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 240px;
+  padding: 1px 4px 1px 8px;
+  border: 1px solid #d0cecc;
+  border-radius: 12px;
+  background: #f3f2f1;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: grab;
+}
+
+.recipient-chip:active {
+  cursor: grabbing;
+}
+
+.chip-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-remove {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #605e5c;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chip-remove:hover {
+  background: #dedcd9;
+  color: #242424;
+}
+
+.recipient-field input {
+  flex: 1;
+  min-width: 120px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: #242424;
+  outline: none;
+}

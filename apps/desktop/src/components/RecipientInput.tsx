@@ -1,5 +1,12 @@
-import { useMemo, useState } from 'react';
-import { currentFragment, replaceFragment, suggest, type Contact } from '../addressBook';
+import { useMemo, useRef, useState } from 'react';
+import { suggest, type Contact } from '../addressBook';
+import {
+  addRecipient,
+  parseRecipients,
+  recipientLabel,
+  removeRecipient,
+  type RecipientFieldId,
+} from '../recipients';
 
 interface Props {
   value: string;
@@ -8,13 +15,20 @@ interface Props {
   contacts: Contact[];
   placeholder?: string;
   autoFocus?: boolean;
+  /** 这个输入框对应哪个字段，拖动时用来告诉目标从哪儿来。 */
+  field: RecipientFieldId;
+  /** 从别的字段拖过来一条地址。 */
+  onTransfer?: (text: string, from: RecipientFieldId) => void;
 }
 
+const DRAG_TYPE = 'application/x-firthmail-recipient';
+
+/** 逗号、分号也算"这一条输完了"。 */
+const COMMIT_KEYS = [',', ';', '，', '；'];
+
 /**
- * 收件人/抄送/密件抄送输入框：逗号分隔多个地址，输入时从地址簿补全。
- *
- * 补全只看正在输入的那一段；选中后只替换那一段，前面已经填好的地址不动。
- * ↑↓ 选择、Enter/Tab 确认、Esc 关掉候选。
+ * 收件人字段：每条地址是一个气泡，可以整条拖动到别的收件人字段（像 Outlook），
+ * 也可以点 × 去掉；后面的输入框继续输入并带地址簿补全。
  */
 export default function RecipientInput({
   value,
@@ -22,53 +36,139 @@ export default function RecipientInput({
   contacts,
   placeholder,
   autoFocus = false,
+  field,
+  onTransfer,
 }: Props) {
+  const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const [dropping, setDropping] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
+  const chips = useMemo(() => parseRecipients(value), [value]);
   const suggestions = useMemo(
-    () => (open ? suggest(contacts, currentFragment(value)) : []),
-    [open, contacts, value],
+    () => (open ? suggest(contacts, draft) : []),
+    [open, contacts, draft],
   );
 
-  const pick = (contact: Contact) => {
-    onChange(replaceFragment(value, contact));
+  const commit = (text: string) => {
+    onChange(addRecipient(value, text));
+    setDraft('');
     setOpen(false);
     setActive(0);
+    inputRef.current?.focus();
+  };
+
+  const commitDraft = () => {
+    if (draft.trim()) commit(draft);
+  };
+
+  const pick = (contact: Contact) => {
+    commit(contact.name ? `${contact.name} <${contact.email}>` : contact.email);
   };
 
   return (
-    <span className="recipient-input">
+    <span
+      className={`recipient-field ${dropping ? 'drop-target' : ''}`}
+      onDragOver={(event) => {
+        if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        setDropping(true);
+      }}
+      onDragLeave={() => setDropping(false)}
+      onDrop={(event) => {
+        const payload = event.dataTransfer.getData(DRAG_TYPE);
+        setDropping(false);
+        if (!payload) return;
+        event.preventDefault();
+        try {
+          const parsed = JSON.parse(payload) as { text?: string; field?: RecipientFieldId };
+          if (parsed.text && parsed.field && parsed.field !== field) {
+            onTransfer?.(parsed.text, parsed.field);
+          }
+        } catch {
+          // 别的程序拖来的数据，忽略。
+        }
+      }}
+    >
+      {chips.map((chip) => (
+        <span
+          key={chip}
+          className="recipient-chip"
+          title={`${chip}（可拖到抄送 / 密件抄送）`}
+          draggable
+          onDragStart={(event) => {
+            event.dataTransfer.setData(DRAG_TYPE, JSON.stringify({ text: chip, field }));
+            event.dataTransfer.effectAllowed = 'move';
+          }}
+        >
+          <span className="chip-label">{recipientLabel(chip)}</span>
+          <button
+            type="button"
+            className="chip-remove"
+            title="移除"
+            aria-label="移除"
+            onClick={() => onChange(removeRecipient(value, chip))}
+          >
+            ×
+          </button>
+        </span>
+      ))}
       <input
-        value={value}
-        placeholder={placeholder}
+        ref={inputRef}
+        value={draft}
+        placeholder={chips.length === 0 ? placeholder : ''}
         autoFocus={autoFocus}
         onChange={(event) => {
-          onChange(event.target.value);
+          const text = event.target.value;
+          // 输入了分隔符：把前面那段变成一条气泡。
+          const separator = COMMIT_KEYS.find((key) => text.includes(key));
+          if (separator) {
+            const [head, ...rest] = text.split(separator);
+            setDraft(rest.join(separator));
+            if (head.trim()) commit(head);
+            return;
+          }
+          setDraft(text);
           setOpen(true);
           setActive(0);
         }}
         onKeyDown={(event) => {
-          if (suggestions.length === 0) {
-            if (event.key === 'Escape') setOpen(false);
-            return;
+          if (suggestions.length > 0) {
+            if (event.key === 'ArrowDown') {
+              event.preventDefault();
+              setActive((index) => (index + 1) % suggestions.length);
+              return;
+            }
+            if (event.key === 'ArrowUp') {
+              event.preventDefault();
+              setActive((index) => (index - 1 + suggestions.length) % suggestions.length);
+              return;
+            }
+            if (event.key === 'Enter' || event.key === 'Tab') {
+              event.preventDefault();
+              pick(suggestions[Math.min(active, suggestions.length - 1)]);
+              return;
+            }
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              setOpen(false);
+              return;
+            }
           }
-          if (event.key === 'ArrowDown') {
-            event.preventDefault();
-            setActive((index) => (index + 1) % suggestions.length);
-          } else if (event.key === 'ArrowUp') {
-            event.preventDefault();
-            setActive((index) => (index - 1 + suggestions.length) % suggestions.length);
-          } else if (event.key === 'Enter' || event.key === 'Tab') {
-            event.preventDefault();
-            pick(suggestions[Math.min(active, suggestions.length - 1)]);
-          } else if (event.key === 'Escape') {
-            event.preventDefault();
-            setOpen(false);
+          if (event.key === 'Enter' || event.key === 'Tab') {
+            if (draft.trim()) {
+              event.preventDefault();
+              commitDraft();
+            }
+          } else if (event.key === 'Backspace' && draft === '' && chips.length > 0) {
+            // 退格删掉最后一个气泡，和常见邮件客户端一致。
+            onChange(removeRecipient(value, chips[chips.length - 1]));
           }
         }}
         onBlur={() => {
-          // 让 click 先落到候选上再关闭。
+          commitDraft();
           window.setTimeout(() => setOpen(false), 120);
         }}
       />

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import RecipientInput from './RecipientInput';
+import { addRecipient, removeRecipient, type RecipientFieldId } from '../recipients';
 import type { Contact } from '../addressBook';
 import type { EngineMessageDetail } from '../types';
 
@@ -86,6 +87,18 @@ export function ComposeForm({
   const [to, setTo] = useState(() => initialTo(mode, original, initialToAddress));
   const [cc, setCc] = useState(() => initialCc(mode, replyAll, original, ownAddress));
   const [bcc, setBcc] = useState('');
+  /** 把一条地址从一个收件人字段挪到另一个（拖拽用）。 */
+  const setField = (field: RecipientFieldId, next: string) => {
+    if (field === 'to') setTo(next);
+    else if (field === 'cc') setCc(next);
+    else setBcc(next);
+  };
+  const transfer = (text: string, from: RecipientFieldId, target: RecipientFieldId) => {
+    if (from === target) return;
+    const values: Record<RecipientFieldId, string> = { to, cc, bcc };
+    setField(from, removeRecipient(values[from], text));
+    setField(target, addRecipient(values[target], text));
+  };
   const [subject, setSubject] = useState(() => subjectOf(mode, original));
   const [body, setBody] = useState(() => quotes(original));
   const [error, setError] = useState<string | null>(null);
@@ -165,17 +178,31 @@ export function ComposeForm({
             value={to}
             onChange={setTo}
             contacts={contacts}
+            field="to"
+            onTransfer={(text, from) => transfer(text, from, 'to')}
             placeholder="a@x.com, b@y.com"
             autoFocus
           />
         </label>
         <label>
           <span>抄送</span>
-          <RecipientInput value={cc} onChange={setCc} contacts={contacts} />
+          <RecipientInput
+            value={cc}
+            onChange={setCc}
+            contacts={contacts}
+            field="cc"
+            onTransfer={(text, from) => transfer(text, from, 'cc')}
+          />
         </label>
         <label>
           <span>密件抄送</span>
-          <RecipientInput value={bcc} onChange={setBcc} contacts={contacts} />
+          <RecipientInput
+            value={bcc}
+            onChange={setBcc}
+            contacts={contacts}
+            field="bcc"
+            onTransfer={(text, from) => transfer(text, from, 'bcc')}
+          />
         </label>
         <label>
           <span>主题</span>
