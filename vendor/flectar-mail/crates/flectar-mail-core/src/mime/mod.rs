@@ -5176,4 +5176,29 @@ mod tests {
         assert!(images.is_empty());
         assert_eq!(rewritten, html);
     }
+
+    /// 发出去的邮件要能像收到的邮件一样列出附件：刚生成的消息解析回来，
+    /// 附件应该带着 part_id（下载时就是靠它从 raw 里取内容）。
+    #[test]
+    fn a_sent_message_keeps_its_attachments_when_parsed_back() {
+        let mut message = outgoing("hello", None);
+        message.attachments = vec![OutgoingAttachment {
+            filename: "report.txt".into(),
+            mime_type: "text/plain".into(),
+            bytes: b"attachment body".to_vec(),
+        }];
+        let (_, raw) = build_message(&message).unwrap();
+
+        let parsed = parse_message(&raw).unwrap();
+        assert_eq!(parsed.attachments.len(), 1);
+        let attachment = &parsed.attachments[0];
+        assert_eq!(attachment.filename.as_deref(), Some("report.txt"));
+        assert_eq!(attachment.size, 15);
+        assert!(!attachment.is_inline);
+
+        // 下载走的就是这条路径：用 part_id 从 raw 里再取出来。
+        let (bytes, name) = extract_attachment(&raw, &attachment.part_id).unwrap();
+        assert_eq!(bytes, b"attachment body");
+        assert_eq!(name.as_deref(), Some("report.txt"));
+    }
 }

@@ -1557,6 +1557,9 @@ async fn send_action(
     // mail-parser strips angle brackets from Message-IDs; store the same form
     // so the Sent-folder sync dedupes against this row instead of duplicating.
     let sent_at = now_ms();
+    // 发出去的邮件也要能像收进来的邮件那样列出附件（阅读区、下载都靠 attachments
+    // 表里的 part_id）：拿刚生成的 raw 走一遍收件那边的解析。
+    let outgoing_body = crate::mime::parse_message(&raw).ok();
     let send_action_id = action.id;
     let (thread_id, staged_paths) = ctx
         .db
@@ -1597,6 +1600,10 @@ async fn send_action(
                 "DELETE FROM drafts_meta WHERE message_id = ?1",
                 rusqlite::params![draft_id],
             )?;
+            // 正文与附件的索引按 raw 重新写一遍，Sent 里的这封邮件就带上了附件。
+            if let Some(parsed) = &outgoing_body {
+                crate::sync::ingest::store_body(&tx, draft_id, &raw_path_string, parsed)?;
+            }
             let staged_paths = repo::messages::take_draft_attachment_paths(&tx, draft_id)?;
             let tid: Option<i64> =
                 repo::messages::get_row(&tx, draft_id)?.and_then(|r| r.thread_id);

@@ -540,8 +540,13 @@ export default function App() {
     const current = rowsRef.current;
     const idx = current.findIndex((m) => m.id === id);
     const accountId = idx >= 0 ? current[idx].accountId : null;
+    const isDraft = idx >= 0 ? current[idx].isDraft : false;
     try {
-      await act('trash');
+      // 草稿不能走「移到废纸篓」：还没同步到服务器的草稿没有 UID，IMAP 那边会
+      // 以 "not found: message in the source mailbox" 失败（本地草稿删不掉）。
+      // delete_draft 才是引擎给草稿准备的删除路径。
+      if (isDraft) await api.deleteDraft(id);
+      else await act('trash');
     } catch (e) {
       setStatus(String(e));
       return;
@@ -708,7 +713,11 @@ export default function App() {
   const deleteDraftMessage = useCallback(
     async (id: number) => {
       try {
-        await api.performAction({ kind: 'trash', target: { messages: [id] } });
+        // 草稿用引擎的 delete_draft：本地未同步的草稿没有 UID，走"移到废纸篓"
+        // 会在 IMAP 那边失败。
+        await api.deleteDraft(id);
+        setSelectedId(null);
+        setBody(null);
         await reloadCurrent();
         refreshUnread();
         setStatus('已删除草稿');
