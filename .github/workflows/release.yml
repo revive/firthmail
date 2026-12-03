@@ -94,10 +94,21 @@ jobs:
             "FirthMail_$(echo "$TAG" | sed 's/^v//')_windows-x64_portable.zip" \
             --clobber
 
+  # Debian 13（trixie）的 .deb。构建在 debian:trixie 容器里，glibc/GTK 版本
+  # 就跟目标系统一致；不再出 AppImage。
   linux:
-    name: Linux amd64
-    runs-on: ubuntu-22.04
+    name: Linux amd64 (Debian 13 deb)
+    runs-on: ubuntu-latest
+    container: debian:trixie
     steps:
+      # 容器里没有 sudo，也没有 git/curl，先把构建工具装好。
+      - name: 构建工具与 GTK 依赖
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git xz-utils build-essential pkg-config file \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf gh
+
       - uses: actions/checkout@v4
         with:
           # release 事件默认检出 tag；手动重跑时按输入的 tag 检出。
@@ -117,15 +128,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
         with:
-          shared-key: linux-x64
-
-      - name: 系统依赖（Tauri v2 / WebKitGTK 4.1）
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            build-essential curl wget file \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
-            librsvg2-dev patchelf libssl-dev
+          shared-key: linux-x64-debian13
 
       - name: 版本号跟 tag 对齐
         run: node .github/scripts/set-version.mjs "${{ github.event.release.tag_name || inputs.tag }}"
@@ -145,19 +148,22 @@ jobs:
         working-directory: apps/desktop
         run: pnpm test
 
-      - name: 编译应用（deb + AppImage）
+      - name: 编译应用（只出 .deb）
         working-directory: apps/desktop
-        run: pnpm tauri build --bundles deb,appimage
+        run: pnpm tauri build --bundles deb
 
-      - name: 免安装 tar.gz
+      - name: 整理产物（文件名带上 debian13）
         env:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           version=$(echo "$TAG" | sed 's/^v//')
+          deb=$(ls target/release/bundle/deb/*.deb | head -n 1)
+          cp "$deb" "FirthMail_${version}_amd64_debian13.deb"
           mkdir -p portable
           cp target/release/firthmail-desktop portable/FirthMail
           cp apps/desktop/src-tauri/binaries/ost2eml-x86_64-unknown-linux-gnu portable/ost2eml
           tar -czf "FirthMail_${version}_linux-x86_64_portable.tar.gz" -C portable FirthMail ost2eml
+          ls -l "FirthMail_${version}_amd64_debian13.deb" "FirthMail_${version}_linux-x86_64_portable.tar.gz"
 
       - name: 上传到 Release
         env:
@@ -165,7 +171,6 @@ jobs:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           gh release upload "$TAG" \
-            target/release/bundle/deb/*.deb \
-            target/release/bundle/appimage/*.AppImage \
+            "FirthMail_$(echo "$TAG" | sed 's/^v//')_amd64_debian13.deb" \
             "FirthMail_$(echo "$TAG" | sed 's/^v//')_linux-x86_64_portable.tar.gz" \
             --clobber

@@ -238,7 +238,11 @@ cd apps/desktop && pnpm install
 | 平台 | 产物 |
 | --- | --- |
 | Windows x64 | `FirthMail_<版本>_x64-setup.exe`（NSIS）、`FirthMail_<版本>_windows-x64_portable.zip` |
-| Linux amd64 | `.deb`、`.AppImage`、`FirthMail_<版本>_linux-x86_64_portable.tar.gz` |
+| Debian 13 amd64 | `FirthMail_<版本>_amd64_debian13.deb`、`FirthMail_<版本>_linux-x86_64_portable.tar.gz` |
+
+- Linux 包在 `debian:trixie` 容器里编译，所以 glibc、GTK 版本与 Debian 13 一致；
+  `.deb` 的依赖按 trixie 的包名写死（`libwebkit2gtk-4.1-0`、`libgtk-3-0t64`）。
+  出的是 deb 和免安装 tar.gz，不出 AppImage。
 
 - 版本号取自 tag：会写进 `tauri.conf.json` 和 `package.json`，所以安装包文件名和
   Release 一致，不用手工改。
