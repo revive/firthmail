@@ -34,11 +34,6 @@
       "icons/128x128@2x.png",
       "icons/icon.png"
     ],
-    "externalBin": ["binaries/ost2eml"],
-    "linux": {
-      "deb": {
-        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0t64"]
-      }
-    }
+    "externalBin": ["binaries/ost2eml"]
   }
 }

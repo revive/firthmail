@@ -106,7 +106,8 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
-            ca-certificates curl git xz-utils jq build-essential pkg-config file \
+            ca-certificates curl git xz-utils jq dpkg python3 \
+            build-essential pkg-config file \
             libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf
 
       - uses: actions/checkout@v4
@@ -152,17 +153,24 @@ jobs:
         working-directory: apps/desktop
         run: pnpm tauri build --bundles deb
 
-      - name: 整理产物（文件名带上 debian13）
+      - name: 修正 deb 依赖并整理产物（文件名带上 debian13）
         env:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
+          set -euo pipefail
           version=$(echo "$TAG" | sed 's/^v//')
           deb=$(ls target/release/bundle/deb/*.deb | head -n 1)
-          cp "$deb" "FirthMail_${version}_amd64_debian13.deb"
+          work=$(mktemp -d)
+          dpkg-deb -R "$deb" "$work"
+          # Tauri 默认写 libgtk-3-0，Debian 13 叫 libgtk-3-0t64。
+          python3 .github/scripts/fix-deb-depends.py "$work/DEBIAN/control"
+          dpkg-deb -b "$work" "FirthMail_${version}_amd64_debian13.deb"
+          rm -rf "$work"
           mkdir -p portable
           cp target/release/firthmail-desktop portable/FirthMail
           cp apps/desktop/src-tauri/binaries/ost2eml-x86_64-unknown-linux-gnu portable/ost2eml
           tar -czf "FirthMail_${version}_linux-x86_64_portable.tar.gz" -C portable FirthMail ost2eml
+          dpkg-deb -f "FirthMail_${version}_amd64_debian13.deb" Package Version Depends
           ls -l "FirthMail_${version}_amd64_debian13.deb" "FirthMail_${version}_linux-x86_64_portable.tar.gz"
 
       # 容器里用 gh 上传会失败（仓库识别/版本问题），这里直接走 GitHub API。
