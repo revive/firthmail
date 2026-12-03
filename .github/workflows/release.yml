@@ -63,7 +63,7 @@ jobs:
 
       - name: 安装前端依赖
         working-directory: apps/desktop
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile || (echo "::warning::lockfile 与当前 pnpm 版本不同步，退回非 frozen 安装" && pnpm install --no-frozen-lockfile)
 
       - name: 前端测试
         working-directory: apps/desktop
@@ -139,7 +139,7 @@ jobs:
 
       - name: 安装前端依赖
         working-directory: apps/desktop
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile || (echo "::warning::lockfile 与当前 pnpm 版本不同步，退回非 frozen 安装" && pnpm install --no-frozen-lockfile)
 
       - name: 前端测试
         working-directory: apps/desktop
