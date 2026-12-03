@@ -956,6 +956,55 @@ pub async fn pick_outlook_file(app: AppHandle) -> EngineResult<Option<String>> {
         .map(|path| path.to_string_lossy().into_owned()))
 }
 
+/// 系统文件选择框（可多选），写信时加附件用。
+#[tauri::command]
+pub async fn pick_files(app: AppHandle) -> EngineResult<Vec<PickedFile>> {
+    let picked = tokio::task::spawn_blocking(move || {
+        app.dialog()
+            .file()
+            .set_title("选择附件")
+            .blocking_pick_files()
+    })
+    .await
+    .map_err(err)?;
+    Ok(picked
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|path| path.into_path().ok())
+        .map(|path| PickedFile::from_path(&path))
+        .collect())
+}
+
+/// 选中的文件（附带文件名和大小，界面上直接显示）。
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PickedFile {
+    pub path: String,
+    pub name: String,
+    pub size: u64,
+}
+
+impl PickedFile {
+    fn from_path(path: &Path) -> Self {
+        let name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.to_string_lossy().into_owned());
+        let size = std::fs::metadata(path).map(|meta| meta.len()).unwrap_or(0);
+        Self {
+            path: path.to_string_lossy().into_owned(),
+            name,
+            size,
+        }
+    }
+}
+
+/// 最近使用的文件（Windows 的 Recent 快捷方式），写信时列在附件菜单里。
+#[tauri::command]
+pub async fn recent_files(limit: Option<usize>) -> EngineResult<Vec<crate::recent_files::RecentFile>> {
+    Ok(crate::recent_files::recent_files(limit.unwrap_or(6).clamp(1, 20)))
+}
+
 /// The bundled converter, which Tauri places next to the application binary.
 fn converter_path() -> Result<PathBuf, String> {
     let exe = std::env::current_exe().map_err(err)?;

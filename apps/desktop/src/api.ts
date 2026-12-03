@@ -19,6 +19,22 @@ export interface AddAccountInput {
 }
 
 /** One folder a local-mail scan found. */
+/** 系统文件选择框返回的一个文件（也是「最近文件」的一项）。 */
+export interface PickedFile {
+  path: string;
+  name: string;
+  size: number;
+}
+
+/** Windows 最近使用记录里的一项。 */
+export interface RecentFile {
+  name: string;
+  path: string;
+  folder: string;
+  size: number;
+  modified: number;
+}
+
 /** 地址簿条目：目前只有名字和地址，`extra` 留给以后的字段。 */
 export interface AddressBookEntryOut {
   id: string;
@@ -49,7 +65,8 @@ export interface SaveDraftInput {
   mode: 'reply' | 'forward' | 'new';
   inReplyToMessageId: number | null;
   inReplyToHeader: string | null;
-  attachments: [];
+  /** 附件：引擎会把文件复制进草稿的暂存目录。 */
+  attachments: { filePath: string; filename: string; mimeType?: string | null }[];
   requestReadReceipt: boolean;
   importance: 'low' | 'normal' | 'high';
 }
@@ -71,6 +88,10 @@ export const api = {
   addressBookSave: (entry: AddressBookEntryOut) =>
     invoke<AddressBookEntryOut[]>('address_book_save', { entry }),
   addressBookRemove: (id: string) => invoke<AddressBookEntryOut[]>('address_book_remove', { id }),
+  /** 写信时的附件：系统多选文件，返回路径 / 文件名 / 大小。 */
+  pickFiles: () => invoke<PickedFile[]>('pick_files'),
+  /** Windows 的「最近使用的文件」，写信附件的候选列表。 */
+  recentFiles: (limit = 6) => invoke<RecentFile[]>('recent_files', { limit }),
   /** 附件：选位置保存（返回保存到的路径，取消为 null）；或用默认程序打开。 */
   attachmentSaveAs: (attachmentId: number, fileName: string) =>
     invoke<string | null>('attachment_save_as', { attachmentId, fileName }),

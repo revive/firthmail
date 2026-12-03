@@ -5,6 +5,7 @@
 //! surface in [`bridge`].
 
 mod bridge;
+mod recent_files;
 
 use std::sync::Arc;
 
@@ -78,6 +79,8 @@ pub fn run() {
             bridge::scan_import,
             bridge::pick_folder,
             bridge::pick_outlook_file,
+            bridge::pick_files,
+            bridge::recent_files,
             bridge::import_local_mail,
             bridge::import_outlook_file,
             bridge::cancel_import,

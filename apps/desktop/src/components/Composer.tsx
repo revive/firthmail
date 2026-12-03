@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, type SaveDraftInput } from '../api';
+import { api, type RecentFile, type SaveDraftInput } from '../api';
 import RecipientInput from './RecipientInput';
 import { formatRecipient, moveRecipient, parseAddressList, type RecipientFieldId } from '../recipients';
 import type { Contact } from '../addressBook';
@@ -7,6 +7,40 @@ import type { EngineMessageDetail } from '../types';
 
 /** 停止输入多久之后保存草稿。 */
 const AUTOSAVE_DELAY = 3000;
+
+/** 写信时挂在邮件上的一个附件。 */
+interface ComposerAttachment {
+  filePath: string;
+  filename: string;
+  /** 0 表示未知（比如从草稿里恢复出来的）。 */
+  size: number;
+}
+
+/** 人类可读的文件大小。 */
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+/** 回形针图标。 */
+function PaperclipIcon() {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M10.8 4.6 5.9 9.5a1.7 1.7 0 0 0 2.4 2.4l5-5a3.2 3.2 0 0 0-4.5-4.5l-5 5a4.7 4.7 0 0 0 6.6 6.6l4.2-4.2" />
+    </svg>
+  );
+}
 
 export type ComposeMode = 'reply' | 'forward' | 'new';
 
@@ -118,6 +152,66 @@ export function ComposeForm({
   const [busy, setBusy] = useState(false);
 
   /**
+   * 附件。
+   *
+   * 只记路径、文件名和大小；真正的复制由引擎在保存草稿时做（复制进暂存目录），
+   * 所以写信过程中改原文件不会影响已加入的附件内容。
+   */
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>(() =>
+    (draft?.attachments ?? []).map((file) => ({
+      filePath: file.filePath,
+      filename: file.filename,
+      size: 0,
+    })),
+  );
+  const [attachMenu, setAttachMenu] = useState(false);
+  /** 最近文件是懒加载的：第一次点回形针才去读。 */
+  const [recent, setRecent] = useState<RecentFile[] | null>(null);
+
+  const addAttachments = (files: { path?: string; name?: string; size?: number; filePath?: string; filename?: string }[]) => {
+    setAttachments((current) => {
+      const known = new Set(current.map((file) => file.filePath.toLowerCase()));
+      const added = files
+        .map((file) => ({
+          filePath: file.path ?? file.filePath ?? '',
+          filename: file.name ?? file.filename ?? '',
+          size: file.size ?? 0,
+        }))
+        .filter((file) => file.filePath && !known.has(file.filePath.toLowerCase()));
+      return added.length > 0 ? [...current, ...added] : current;
+    });
+    markDirty();
+    setAttachMenu(false);
+  };
+
+  const removeAttachment = (filePath: string) => {
+    setAttachments((current) => current.filter((file) => file.filePath !== filePath));
+    markDirty();
+  };
+
+  const openAttachMenu = async () => {
+    const next = !attachMenu;
+    setAttachMenu(next);
+    if (next && recent == null) {
+      try {
+        setRecent(await api.recentFiles(6));
+      } catch {
+        setRecent([]);
+      }
+    }
+  };
+
+  const browseFiles = async () => {
+    try {
+      const picked = await api.pickFiles();
+      if (picked.length > 0) addAttachments(picked);
+      else setAttachMenu(false);
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  /**
    * 草稿自动保存。
    *
    * 只在"用户真的改过东西"之后才开始：点开回复马上又关掉（误点）不该留下草稿。
@@ -188,11 +282,15 @@ export function ComposeForm({
       mode,
       inReplyToMessageId: mode !== 'new' && original ? original.id : null,
       inReplyToHeader: null,
-      attachments: [],
+      attachments: attachments.map((file) => ({
+        filePath: file.filePath,
+        filename: file.filename,
+        mimeType: null,
+      })),
       requestReadReceipt: false,
       importance: 'normal',
     }),
-    [accountId, to, cc, bcc, subject, body, mode, original],
+    [accountId, to, cc, bcc, subject, body, mode, original, attachments],
   );
 
   /** 上一次成功保存时的内容，用来避免同样的内容重复保存。 */
@@ -270,6 +368,47 @@ export function ComposeForm({
         <button className="primary" disabled={busy} onClick={() => void send()}>
           {busy ? '发送中…' : '发送'}
         </button>
+        <span className="attach-wrap">
+          <button
+            className="attach-button"
+            onClick={() => void openAttachMenu()}
+            title="添加附件（最近文件 / 浏览）"
+            aria-haspopup="menu"
+            aria-expanded={attachMenu}
+          >
+            <PaperclipIcon />
+          </button>
+          {attachMenu && (
+            <div className="attach-menu" role="menu">
+              <div className="attach-menu-title">最近文件</div>
+              {recent == null && <div className="attach-empty">正在读取…</div>}
+              {recent != null && recent.length === 0 && (
+                <div className="attach-empty">没有最近使用的文件</div>
+              )}
+              {recent?.map((file) => (
+                <button
+                  key={file.path}
+                  className="attach-recent"
+                  role="menuitem"
+                  title={file.path}
+                  onClick={() => addAttachments([file])}
+                >
+                  <span className="attach-recent-name">{file.name}</span>
+                  <span className="attach-recent-meta">
+                    {file.folder} · {formatSize(file.size)}
+                  </span>
+                </button>
+              ))}
+              <button
+                className="attach-browse"
+                role="menuitem"
+                onClick={() => void browseFiles()}
+              >
+                浏览…
+              </button>
+            </div>
+          )}
+        </span>
         <span className="composer-title">{title}</span>
         <span className="composer-status">
           {saveError
@@ -343,6 +482,25 @@ export function ComposeForm({
           />
         </label>
       </div>
+      {attachments.length > 0 && (
+        <div className="composer-attachments">
+          {attachments.map((file) => (
+            <span key={file.filePath} className="composer-attachment" title={file.filePath}>
+              <span className="composer-attachment-name">{file.filename}</span>
+              {file.size > 0 && <span className="composer-attachment-size">{formatSize(file.size)}</span>}
+              <button
+                type="button"
+                className="composer-attachment-remove"
+                title="移除附件"
+                aria-label="移除附件"
+                onClick={() => removeAttachment(file.filePath)}
+              >
+                ×
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
       {error && <div className="form-error">{error}</div>}
       <textarea
         className="composer-body"
