@@ -1504,6 +1504,15 @@ impl Core {
                         tracing::warn!(%error, "could not move stored mail into shard directories")
                     }
                 }
+                match core.repair_sent_attachments().await {
+                    Ok(0) => {}
+                    Ok(repaired) => {
+                        tracing::info!(repaired, "rebuilt attachment indexes for sent mail")
+                    }
+                    Err(error) => {
+                        tracing::warn!(%error, "could not rebuild sent attachment indexes")
+                    }
+                }
             });
         }
         mark!("start_with_platform done");
@@ -3711,6 +3720,62 @@ impl Core {
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         }
         Ok(moved)
+    }
+
+    /// 已发送但没有附件索引的历史邮件：从 raw 里补一遍。
+    ///
+    /// 早期版本在发送完成时只把草稿行改成"已发送"，`attachments` 表是空的，
+    /// Sent 里就列不出附件。靠同步也补不上：服务端回来的副本按 Message-ID 去重，
+    /// 那条路径只认领 UID（和可能的 MIME 计划），不会重新解析正文与附件。
+    /// 一次最多处理一批，按 id 倒序（最近的先补）。
+    pub async fn repair_sent_attachments(&self) -> Result<usize> {
+        const BATCH: usize = 200;
+        let rows = self
+            .db
+            .read(|conn| {
+                let mut statement = conn.prepare(
+                    "SELECT m.id, m.raw_path FROM messages m
+                     WHERE m.is_outgoing = 1 AND m.has_attachments = 1
+                       AND m.raw_path IS NOT NULL
+                       AND NOT EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = m.id)
+                     ORDER BY m.id DESC LIMIT ?1",
+                )?;
+                let rows = statement
+                    .query_map([BATCH as i64], |row| {
+                        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+                    })?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(rows)
+            })
+            .await?;
+
+        let mut repaired = 0;
+        for (message_id, raw_path) in rows {
+            let Ok(raw) = tokio::fs::read(&raw_path).await else {
+                // 原件已经没了：别再每轮都扫它。
+                self.db
+                    .write(move |conn| {
+                        conn.execute(
+                            "UPDATE messages SET has_attachments = 0 WHERE id = ?1",
+                            [message_id],
+                        )?;
+                        Ok(())
+                    })
+                    .await?;
+                continue;
+            };
+            let Ok(parsed) = crate::mime::parse_message(&raw) else {
+                continue;
+            };
+            let stored_path = raw_path.clone();
+            self.db
+                .write(move |conn| {
+                    crate::sync::ingest::store_body(conn, message_id, &stored_path, &parsed)
+                })
+                .await?;
+            repaired += 1;
+        }
+        Ok(repaired)
     }
 
     /// Point rows whose stored file is missing at its shard location.
