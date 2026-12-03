@@ -230,6 +230,25 @@ cd apps/desktop && pnpm install
 
 远端在 GitHub：`git@github.com:revive/firthmail.git`。
 
+## 发布与自动构建
+
+在 GitHub 上打一个 tag 并发布 Release（`v0.2.0` 这种形式），`.github/workflows/release.yml`
+会自动编译两个平台并把安装包传回这个 Release：
+
+| 平台 | 产物 |
+| --- | --- |
+| Windows x64 | `FirthMail_<版本>_x64-setup.exe`（NSIS）、`FirthMail_<版本>_windows-x64_portable.zip` |
+| Linux amd64 | `.deb`、`.AppImage`、`FirthMail_<版本>_linux-x86_64_portable.tar.gz` |
+
+- 版本号取自 tag：会写进 `tauri.conf.json` 和 `package.json`，所以安装包文件名和
+  Release 一致，不用手工改。
+- `ost2eml` 这个 sidecar 由 CI 现场编译，文件名按目标三元组命名
+  （`ost2eml-x86_64-pc-windows-msvc.exe` / `ost2eml-x86_64-unknown-linux-gnu`）。
+- Microsoft 登录的 client id 在编译期写死，发布前在
+  Settings → Secrets and variables → Actions → **Variables** 里加
+  `FIRTHMAIL_MS_CLIENT_ID`；不配也能编译，只是应用里会提示未配置。
+- 想给已有的 Release 补传资产：Actions 里手动跑这个 workflow，填 tag 即可。
+
 ## 许可证
 
 **AGPL-3.0-only**，完整条款见 [LICENSE](LICENSE)。

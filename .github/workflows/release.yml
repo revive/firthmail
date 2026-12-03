@@ -1,0 +1,171 @@
+name: Release
+
+# 发布一个 GitHub Release（Draft 也行，点 Publish 之后）就会编译 Windows x64 和
+# Linux amd64 的安装包，并作为资产传回这个 Release。
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: '要补传资产的 release tag（例如 v0.2.0）'
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  # 编译期写进二进制（src-tauri/src/bridge.rs 的 option_env!）。
+  # 在仓库 Settings → Secrets and variables → Actions → Variables 里配这个变量；
+  # 没配也能编译，只是应用里"用 Microsoft 登录"会提示未配置 client id。
+  FIRTHMAIL_MS_CLIENT_ID: ${{ vars.FIRTHMAIL_MS_CLIENT_ID }}
+  # AppImage 的打包工具在没有 FUSE 的机器上要这个开关。
+  APPIMAGE_EXTRACT_AND_RUN: '1'
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # release 事件默认检出 tag；手动重跑时按输入的 tag 检出。
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: windows-x64
+
+      - name: 版本号跟 tag 对齐
+        shell: bash
+        run: node .github/scripts/set-version.mjs "${{ github.event.release.tag_name || inputs.tag }}"
+
+      # Tauri 的 sidecar 文件名必须带目标三元组；Windows 这边是 msvc 三元组。
+      - name: 编译 ost2eml（sidecar）
+        shell: bash
+        run: |
+          cargo build --release -p ost2eml
+          mkdir -p apps/desktop/src-tauri/binaries
+          cp target/release/ost2eml.exe \
+             apps/desktop/src-tauri/binaries/ost2eml-x86_64-pc-windows-msvc.exe
+
+      - name: 安装前端依赖
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: 前端测试
+        working-directory: apps/desktop
+        run: pnpm test
+
+      - name: 编译应用（NSIS 安装包）
+        working-directory: apps/desktop
+        run: pnpm tauri build --bundles nsis
+
+      - name: 免安装 zip
+        shell: pwsh
+        run: |
+          $version = "${{ github.event.release.tag_name || inputs.tag }}".TrimStart('v')
+          New-Item -ItemType Directory -Force portable | Out-Null
+          Copy-Item target/release/firthmail-desktop.exe portable/FirthMail.exe
+          Copy-Item apps/desktop/src-tauri/binaries/ost2eml-x86_64-pc-windows-msvc.exe portable/ost2eml.exe
+          Compress-Archive -Path portable/FirthMail.exe, portable/ost2eml.exe `
+            -DestinationPath "FirthMail_${version}_windows-x64_portable.zip" -Force
+
+      - name: 上传到 Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release upload "$TAG" \
+            target/release/bundle/nsis/*.exe \
+            "FirthMail_$(echo "$TAG" | sed 's/^v//')_windows-x64_portable.zip" \
+            --clobber
+
+  linux:
+    name: Linux amd64
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # release 事件默认检出 tag；手动重跑时按输入的 tag 检出。
+          ref: ${{ github.event.release.tag_name || inputs.tag || github.ref }}
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/desktop/pnpm-lock.yaml
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: linux-x64
+
+      - name: 系统依赖（Tauri v2 / WebKitGTK 4.1）
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl wget file \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf libssl-dev
+
+      - name: 版本号跟 tag 对齐
+        run: node .github/scripts/set-version.mjs "${{ github.event.release.tag_name || inputs.tag }}"
+
+      - name: 编译 ost2eml（sidecar）
+        run: |
+          cargo build --release -p ost2eml
+          mkdir -p apps/desktop/src-tauri/binaries
+          cp target/release/ost2eml \
+             apps/desktop/src-tauri/binaries/ost2eml-x86_64-unknown-linux-gnu
+
+      - name: 安装前端依赖
+        working-directory: apps/desktop
+        run: pnpm install --frozen-lockfile
+
+      - name: 前端测试
+        working-directory: apps/desktop
+        run: pnpm test
+
+      - name: 编译应用（deb + AppImage）
+        working-directory: apps/desktop
+        run: pnpm tauri build --bundles deb,appimage
+
+      - name: 免安装 tar.gz
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          version=$(echo "$TAG" | sed 's/^v//')
+          mkdir -p portable
+          cp target/release/firthmail-desktop portable/FirthMail
+          cp apps/desktop/src-tauri/binaries/ost2eml-x86_64-unknown-linux-gnu portable/ost2eml
+          tar -czf "FirthMail_${version}_linux-x86_64_portable.tar.gz" -C portable FirthMail ost2eml
+
+      - name: 上传到 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          gh release upload "$TAG" \
+            target/release/bundle/deb/*.deb \
+            target/release/bundle/appimage/*.AppImage \
+            "FirthMail_$(echo "$TAG" | sed 's/^v//')_linux-x86_64_portable.tar.gz" \
+            --clobber
