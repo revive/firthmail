@@ -1,9 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Icon } from './MailToolbar';
 import AddressChip from './AddressChip';
 import MailBody from './MailBody';
 import { api } from '../api';
 import type { EngineAddress, EngineMessageDetail } from '../types';
+
+/** 收件人那几行的行高，和 styles.css 里的 .meta-to 保持一致。 */
+const RECIPIENT_LINE_HEIGHT = 18;
 
 interface Props {
   /** The opened message's body, from the engine's cache or the server. */
@@ -59,6 +62,35 @@ export default function ReadingPane({
   /** 正在取/存的附件 id（取附件可能要等服务器）。 */
   const [busyAttachment, setBusyAttachment] = useState<number | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * 收件人/抄送很多时的折叠展开：默认一行，点一次多展开 4 行。
+   *
+   * 行高与 CSS 里的 line-height 用同一个常量；scrollHeight 是内容真实高度
+   * （不受 max-height 影响），所以能算出总行数，也就知道还剩几行。
+   * 展开状态按消息 id 记：换一封邮件自然回到一行，不用额外的重置逻辑。
+   */
+  const metaToRef = useRef<HTMLDivElement>(null);
+  const [expanded, setExpanded] = useState<{ messageId: number | null; rows: number }>({
+    messageId: null,
+    rows: 1,
+  });
+  const [recipientTotalRows, setRecipientTotalRows] = useState(1);
+  const recipientRows =
+    expanded.messageId === (message?.id ?? null) ? expanded.rows : 1;
+
+  useLayoutEffect(() => {
+    const element = metaToRef.current;
+    if (!element) return;
+    const total = Math.max(1, Math.round(element.scrollHeight / RECIPIENT_LINE_HEIGHT));
+    setRecipientTotalRows(total);
+  }, [message?.id, message?.to, message?.cc]);
+
+  const showMoreRecipients = () =>
+    setExpanded({
+      messageId: message?.id ?? null,
+      rows: Math.min(recipientTotalRows, recipientRows + 4),
+    });
 
   const openAttachment = async (attachmentId: number) => {
     setBusyAttachment(attachmentId);
@@ -125,35 +157,54 @@ export default function ReadingPane({
                 onAddToBook={onAddToBook}
               />
             </div>
-            <div className="meta-to">
-              收件人：
-              {message.to.map((to, index) => (
-                <span key={`to-${to.email}-${index}`}>
-                  {index > 0 && '、'}
-                  <AddressChip
-                    address={to}
-                    onCopied={onCopied}
-                    onOpen={onComposeAddress}
-                    onAddToBook={onAddToBook}
-                  />
-                </span>
-              ))}
-              {message.cc.length > 0 && (
-                <>
-                  ；抄送：
-                  {message.cc.map((cc, index) => (
-                    <span key={`cc-${cc.email}-${index}`}>
-                      {index > 0 && '、'}
-                      <AddressChip
-                        address={cc}
-                        onCopied={onCopied}
-                        onOpen={onComposeAddress}
-                        onAddToBook={onAddToBook}
-                      />
-                    </span>
-                  ))}
-                </>
-              )}
+            <div className="meta-to-wrap">
+              <div
+                className="meta-to"
+                ref={metaToRef}
+                style={{ maxHeight: `${recipientRows * RECIPIENT_LINE_HEIGHT}px` }}
+              >
+                收件人：
+                {message.to.map((to, index) => (
+                  <span key={`to-${to.email}-${index}`}>
+                    {index > 0 && '、'}
+                    <AddressChip
+                      address={to}
+                      onCopied={onCopied}
+                      onOpen={onComposeAddress}
+                      onAddToBook={onAddToBook}
+                    />
+                  </span>
+                ))}
+                {message.cc.length > 0 && (
+                  <>
+                    ；抄送：
+                    {message.cc.map((cc, index) => (
+                      <span key={`cc-${cc.email}-${index}`}>
+                        {index > 0 && '、'}
+                        <AddressChip
+                          address={cc}
+                          onCopied={onCopied}
+                          onOpen={onComposeAddress}
+                          onAddToBook={onAddToBook}
+                        />
+                      </span>
+                    ))}
+                  </>
+                )}
+              </div>
+              {recipientTotalRows > 1 &&
+                (recipientRows >= recipientTotalRows ? (
+                  <button
+                    className="meta-more"
+                    onClick={() => setExpanded({ messageId: message?.id ?? null, rows: 1 })}
+                  >
+                    收起
+                  </button>
+                ) : (
+                  <button className="meta-more" onClick={showMoreRecipients}>
+                    展开（还有 {recipientTotalRows - recipientRows} 行）
+                  </button>
+                ))}
             </div>
           </div>
           <div className="reading-side">

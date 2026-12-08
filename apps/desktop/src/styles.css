@@ -633,12 +633,32 @@ body {
   border-color: #b8b6b4;
 }
 
-.meta-to {
+.meta-to-wrap {
   margin-top: 2px;
   color: #605e5c;
+}
+
+.meta-to {
+  /* 行高要和 ReadingPane 里的 RECIPIENT_LINE_HEIGHT 一致（折叠按行数算）。 */
+  line-height: 18px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+}
+
+/* 「展开（还有 N 行）」/「收起」 */
+.meta-more {
+  display: block;
+  margin-top: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #005a9e;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.meta-more:hover {
+  text-decoration: underline;
 }
 
 .meta-date {
