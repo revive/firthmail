@@ -1,0 +1,2235 @@
+/* FirthMail shell: quiet grays, one blue, unread weight. */
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', system-ui, sans-serif;
+  font-size: 13px;
+  color: #242424;
+  background: #f3f2f1;
+  user-select: none;
+}
+
+.app {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- header ---- */
+
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 48px;
+  padding: 0 12px;
+  background: #ffffff;
+  border-bottom: 1px solid #e1dfdd;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #0072c6;
+  min-width: 90px;
+}
+
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 5px;
+  background: #0072c6;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.search-box {
+  position: relative;
+  flex: 1;
+  max-width: 480px;
+  display: flex;
+}
+
+.search {
+  flex: 1;
+  height: 30px;
+  padding: 0 32px 0 12px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  background: #ffffff;
+  font: inherit;
+  color: inherit;
+}
+
+/* 搜索框里的清除按钮：有内容或正在显示搜索结果时出现。 */
+.search-clear {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #605e5c;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.search-clear:hover {
+  background: #edebe9;
+  color: #242424;
+}
+
+.search:focus {
+  outline: 2px solid #0072c6;
+  outline-offset: -1px;
+}
+
+/* ---- action toolbar ---- */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 10px;
+  background: #ffffff;
+  border-bottom: 1px solid #e1dfdd;
+  overflow-x: auto;
+}
+
+.toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #242424;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.toolbar-btn:hover:not(:disabled) {
+  background: #f3f2f1;
+  border-color: #e1dfdd;
+}
+
+.toolbar-btn:disabled {
+  color: #b8b6b4;
+  cursor: default;
+}
+
+.toolbar-btn.primary {
+  background: #0072c6;
+  color: #ffffff;
+}
+
+.toolbar-btn.primary:hover {
+  background: #106ebe;
+  border-color: transparent;
+}
+
+.toolbar-btn.subtle {
+  color: #4a4846;
+}
+
+.toolbar-btn.danger:not(:disabled) {
+  color: #a4262c;
+}
+
+.toolbar-btn.danger:hover:not(:disabled) {
+  background: #fde7e9;
+  border-color: #f1c0c4;
+}
+
+.toolbar-sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  background: #e1dfdd;
+  flex: none;
+}
+
+.toolbar-spacer {
+  flex: 1;
+}
+
+.icon {
+  flex: none;
+}
+
+/* ---- three panes ---- */
+
+.app-body {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+/* folder tree */
+
+.folder-tree {
+  width: var(--tree-width, 220px);
+  flex: none;
+  padding: 8px 6px;
+  background: #faf9f8;
+  border-right: 1px solid #e1dfdd;
+  overflow-y: auto;
+}
+
+.folder-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.folder-item:hover {
+  background: #edebe9;
+}
+
+.folder-item.active {
+  background: #d0e4f5;
+  font-weight: 600;
+}
+
+/* 展开箭头 / 叶子占位 */
+.expander {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  flex: none;
+  color: #8a8886;
+  font-size: 10px;
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.expander.open {
+  transform: rotate(90deg);
+}
+
+.expander.leaf {
+  cursor: default;
+}
+
+.folder-icon {
+  width: 18px;
+  text-align: center;
+}
+
+.folder-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 文件夹名后面的未读数「(12)」：没有未读时不渲染。 */
+.folder-unread {
+  flex: none;
+  margin-left: 4px;
+  color: #605e5c;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* message list */
+
+.list-column {
+  display: flex;
+  flex-direction: column;
+  width: var(--list-width, 380px);
+  flex: none;
+  background: #ffffff;
+  border-right: 1px solid #e1dfdd;
+}
+
+/* 三栏之间的拖动把手：平时看不见，悬停/拖动时显一条蓝线。
+   宽度做大一点（9px）好抓，视觉上仍然只有中间一条细线。 */
+.splitter {
+  flex: none;
+  width: 9px;
+  margin: 0 -5px 0 -4px;
+  position: relative;
+  z-index: 6;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.splitter::after {
+  content: '';
+  position: absolute;
+  inset: 0 4px;
+  background: transparent;
+}
+
+.splitter:hover::after,
+.splitter.dragging::after {
+  background: #0072c6;
+  opacity: 0.5;
+}
+
+.search-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 12px;
+  background: #eef6fc;
+  color: #005a9e;
+  font-size: 12px;
+  border-bottom: 1px solid #c7e0f4;
+}
+
+.search-banner .link {
+  color: #005a9e;
+}
+
+.message-list {
+  flex: 1;
+  overflow-y: auto;
+  outline: none;
+}
+
+.list-empty {
+  padding: 32px 16px;
+  text-align: center;
+  color: #605e5c;
+}
+
+.message-row {
+  display: flex;
+  gap: 12px;
+  /* 固定行高：虚拟列表按它算位置，30k 封邮件也只渲染几十行。 */
+  height: 56px;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 6px 12px;
+  cursor: default;
+  border-bottom: 1px solid #f3f2f1;
+}
+
+.message-list-spacer {
+  position: relative;
+}
+
+.message-list-window {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+.list-loading {
+  padding: 10px 12px;
+  color: #605e5c;
+  font-size: 12px;
+  text-align: center;
+}
+
+.merge-banner {
+  padding: 6px 12px;
+  font-size: 11px;
+  color: #005a9e;
+  background: #f0f6fc;
+  border-bottom: 1px solid #deecf9;
+}
+
+.message-row:hover {
+  background: #f3f9fd;
+}
+
+.message-row.selected {
+  background: #cfe4fa;
+}
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.row-from {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.from-text {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-time {
+  flex: none;
+  margin-left: auto;
+  color: #605e5c;
+  font-size: 12px;
+}
+
+.row-subject {
+  margin-top: 1px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.message-row:not(.unread) .from-text,
+.message-row:not(.unread) .row-subject {
+  font-weight: 400;
+  color: #3b3a39;
+}
+
+.unread-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0072c6;
+  flex: none;
+}
+
+/* 已回复标记：Outlook 那种紫色小箭头。 */
+.replied-mark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: #7b3fbf;
+}
+
+.flag,
+.attach {
+  font-size: 12px;
+}
+
+/* reading pane */
+
+.reading-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.reading-pane.empty {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+}
+
+.reading-placeholder {
+  color: #a19f9d;
+  font-size: 15px;
+}
+
+/* 邮件头右侧：回复 / 全部回复 / 转发 / ⋯，日期在按钮下方。 */
+.reading-side {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: none;
+}
+
+.reading-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.reading-actions > button,
+.reading-actions .more-wrap > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid #e1dfdd;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #242424;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.reading-actions > button:hover,
+.reading-actions .more-wrap > button:hover {
+  background: #f3f2f1;
+  border-color: #c8c6c4;
+}
+
+.reading-actions .icon-only {
+  padding: 0 6px;
+}
+
+.more-wrap {
+  position: relative;
+}
+
+.action-menu {
+  position: absolute;
+  right: 0;
+  top: 32px;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 132px;
+  padding: 4px;
+  background: #ffffff;
+  border: 1px solid #e1dfdd;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+}
+
+.action-menu button {
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  color: #242424;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.action-menu button:hover {
+  background: #f3f2f1;
+}
+
+.reading-subject {
+  font-size: 19px;
+  font-weight: 600;
+  margin-bottom: 12px;
+  user-select: text;
+}
+
+/* 新列式布局：头部固定高度，正文 iframe 占满余下空间。 */
+.reading-header {
+  padding: 4px 28px 12px;
+  flex: none;
+}
+
+.reading-meta {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #edebe9;
+  margin-bottom: 0;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #0072c6;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  flex: none;
+}
+
+.meta-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.meta-from {
+  font-weight: 600;
+}
+
+.meta-address {
+  font-weight: 400;
+  color: #605e5c;
+}
+
+/* 邮件地址：鼠标移上去浮出两个复制按钮，地址本身可点（mailto）。 */
+.address-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+}
+
+.address-link {
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.address-link:hover {
+  text-decoration: underline;
+}
+
+.meta-from .address-link {
+  font-weight: 600;
+}
+
+.address-email {
+  font-weight: 400;
+  color: #8a8886;
+}
+
+.address-actions {
+  display: none;
+  align-items: center;
+  gap: 2px;
+  margin-left: 2px;
+}
+
+.address-chip:hover .address-actions,
+.address-chip:focus-within .address-actions {
+  display: inline-flex;
+}
+
+.address-actions button {
+  height: 18px;
+  min-width: 18px;
+  padding: 0 4px;
+  border: 1px solid #d0cecc;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #4a4846;
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+
+.address-actions button:hover {
+  background: #edebe9;
+  border-color: #b8b6b4;
+}
+
+.meta-to-wrap {
+  margin-top: 2px;
+  color: #605e5c;
+}
+
+.meta-to {
+  /* 行高要和 ReadingPane 里的 RECIPIENT_LINE_HEIGHT 一致（折叠按行数算）。 */
+  line-height: 18px;
+  overflow: hidden;
+  white-space: normal;
+}
+
+/* 「展开（还有 N 行）」/「收起」 */
+.meta-more {
+  display: block;
+  margin-top: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #005a9e;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.meta-more:hover {
+  text-decoration: underline;
+}
+
+.meta-date {
+  color: #605e5c;
+  flex: none;
+}
+
+/* 邮件正文：沙箱 iframe，内部 CSS 出不了框。 */
+.reading-body-frame {
+  flex: 1;
+  min-height: 0;
+  background: #ffffff;
+  overflow: auto;
+}
+
+.reading-body-frame iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+  background: #ffffff;
+}
+
+/* 正文的宿主元素（内容在 Shadow DOM 里）。contain 让邮件自己的 fixed/z-index
+   定位只在这个框里生效，盖不到应用的其他部分。 */
+.reading-body {
+  display: block;
+  min-height: 100%;
+  padding: 12px 24px 24px;
+  contain: layout paint;
+  /* 应用外壳是 user-select: none（拖拽选不中按钮文字），正文要能选中复制。 */
+  user-select: text;
+  cursor: auto;
+}
+
+/* ---- footer & toast ---- */
+
+.app-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 26px;
+  padding: 0 12px;
+  background: #f3f2f1;
+  border-top: 1px solid #e1dfdd;
+  color: #605e5c;
+  font-size: 12px;
+}
+
+.footer-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.footer-right em {
+  font-style: normal;
+}
+
+.footer-right .events-ok {
+  color: #107c10;
+}
+
+.footer-right .events-none {
+  color: #a19f9d;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 44px;
+  transform: translateX(-50%);
+  padding: 8px 18px;
+  border-radius: 4px;
+  background: #242424;
+  color: #ffffff;
+  font-size: 13px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  animation: toast-in 0.16s ease-out;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ---- folder groups ---- */
+
+.folder-group {
+  margin-bottom: 6px;
+}
+
+/* 账户标题：可折叠，显示账户名 + 邮箱。 */
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 4px 8px 2px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  color: #8a8886;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.group-title:hover {
+  color: #4a4846;
+}
+
+.group-title .expander {
+  flex: none;
+}
+
+.group-title .group-name {
+  flex: none;
+  max-width: 70%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.group-title .group-email {
+  flex: 1;
+  min-width: 0;
+  color: #a19f9d;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-group.unified {
+  margin-bottom: 4px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #edebe9;
+}
+
+/* ---- account setup modal ---- */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.32);
+}
+
+.modal {
+  width: 480px;
+  max-width: calc(100vw - 48px);
+  padding: 24px 28px 20px;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+}
+
+.modal h1 {
+  font-size: 18px;
+  margin-bottom: 14px;
+}
+
+.form-row {
+  margin-bottom: 10px;
+}
+
+.link {
+  border: none;
+  background: none;
+  color: #0072c6;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+}
+
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #605e5c;
+}
+
+.form-grid .span-2 {
+  grid-column: span 2;
+}
+
+.form-grid input,
+.form-grid select {
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  font: inherit;
+  color: #242424;
+}
+
+.form-grid input:focus,
+.form-grid select:focus {
+  outline: 2px solid #0072c6;
+  outline-offset: -1px;
+}
+
+.form-error {
+  margin-top: 12px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: #fde7e9;
+  color: #a4262c;
+  font-size: 12px;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.modal-actions button {
+  height: 32px;
+  padding: 0 16px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  background: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.modal-actions button.primary {
+  border: none;
+  background: #0072c6;
+  color: #fff;
+}
+
+.modal-actions button.primary.danger {
+  background: #a4262c;
+}
+
+.modal-actions button.primary.danger:hover:not(:disabled) {
+  background: #8a1f24;
+}
+
+/* ---- confirm dialog ---- */
+
+.modal-confirm {
+  width: 420px;
+}
+
+.confirm-message {
+  color: #605e5c;
+  line-height: 1.7;
+}
+
+.modal-actions button.primary:hover:not(:disabled) {
+  background: #106ebe;
+}
+
+.modal-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.form-note {
+  margin-top: 12px;
+  font-size: 11px;
+  color: #8a8886;
+}
+
+/* ---- OAuth 账户（Outlook.com / Microsoft 365） ---- */
+
+.modal-setup {
+  max-height: calc(100vh - 60px);
+  overflow-y: auto;
+}
+
+.oauth-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #edebe9;
+}
+
+.oauth-section h2 {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.oauth-section code {
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #f3f2f1;
+  font-size: 11px;
+}
+
+.oauth-id {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: #605e5c;
+}
+
+.oauth-id span {
+  flex: none;
+}
+
+.oauth-id input {
+  flex: 1;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  font: inherit;
+  color: #242424;
+}
+
+.oauth-id input:focus {
+  outline: 2px solid #0072c6;
+  outline-offset: -1px;
+}
+
+.oauth-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.oauth-actions button {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  background: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.oauth-actions button.primary {
+  border: none;
+  background: #0072c6;
+  color: #ffffff;
+}
+
+.oauth-actions button.primary:hover:not(:disabled) {
+  background: #106ebe;
+}
+
+.oauth-actions button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.oauth-note {
+  color: #005a9e;
+}
+
+/* ---- attachments ---- */
+
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  background: #faf9f8;
+  font-size: 12px;
+}
+
+/* 附件本身点开是"用默认程序打开"，右边的 ⬇ 才下载。 */
+.attachment-open,
+.attachment-save {
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  color: #242424;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+
+.attachment-open:hover:not(:disabled),
+.attachment-save:hover:not(:disabled) {
+  background: #edebe9;
+}
+
+.attachment-save {
+  color: #005a9e;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.attachment-open:disabled,
+.attachment-save:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.attachment-chip em {
+  margin-left: 6px;
+  color: #8a8886;
+  font-style: normal;
+}
+
+/* ---- import modal ---- */
+
+.modal-wide {
+  width: 560px;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  font-size: 12px;
+  color: #605e5c;
+  cursor: pointer;
+}
+
+.outlook-import {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid #edebe9;
+}
+
+.outlook-import h2 {
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.outlook-import .row {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.outlook-import .row input {
+  flex: 1;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  font: inherit;
+  color: #242424;
+}
+
+.outlook-import .row button {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  background: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.outlook-import .row button.primary {
+  border: none;
+  background: #0072c6;
+  color: #ffffff;
+}
+
+.outlook-import .row button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.root-path {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 10px 0;
+  font-size: 12px;
+  color: #605e5c;
+}
+
+.root-path .row {
+  display: flex;
+  gap: 8px;
+}
+
+.root-path input {
+  flex: 1;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.root-path .row button {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  background: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.root-path .row button:hover:not(:disabled) {
+  border-color: #0072c6;
+}
+
+.scan-list {
+  max-height: 260px;
+  overflow-y: auto;
+  margin: 10px 0;
+  border: 1px solid #edebe9;
+  border-radius: 4px;
+}
+
+.scan-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  font-size: 13px;
+  border-bottom: 1px solid #f3f2f1;
+}
+
+.scan-item:last-child {
+  border-bottom: none;
+}
+
+.scan-item.disabled {
+  color: #a19f9d;
+}
+
+.scan-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scan-size {
+  color: #8a8886;
+  font-size: 12px;
+}
+
+.import-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: #eef6fc;
+  color: #0072c6;
+  font-size: 12px;
+}
+
+.import-progress button {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  background: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ---- composer（内嵌回复 / 独立窗口共用） ---- */
+
+.modal-compose {
+  width: 680px;
+  max-height: calc(100vh - 80px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-compose .composer-head {
+  padding: 0 0 8px;
+}
+
+.modal-compose .composer-fields {
+  padding: 0;
+}
+
+.modal-compose .composer-body {
+  margin: 10px 0 0;
+  min-height: 220px;
+}
+
+/* 阅读区：邮件在下，内嵌回复作为覆盖层盖上来（组件不卸载，草稿不丢）。 */
+.reading-slot {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  display: flex;
+}
+
+.composer-inline {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.composer-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 28px 8px;
+  border-bottom: 1px solid #edebe9;
+  flex: none;
+}
+
+.composer-head .primary {
+  height: 30px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 4px;
+  background: #0072c6;
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.composer-head .primary:hover:not(:disabled) {
+  background: #106ebe;
+}
+
+.composer-head .primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.composer-title {
+  font-weight: 600;
+}
+
+.composer-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 28px 0;
+  flex: none;
+}
+
+.composer-fields label,
+.composer-fields .compose-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.composer-fields label > span:first-child,
+.composer-fields .compose-row > span:first-child {
+  width: 68px;
+  flex: none;
+  color: #605e5c;
+  font-size: 12px;
+  text-align: right;
+}
+
+.composer-fields label > input {
+  flex: 1;
+  height: 30px;
+  padding: 0 8px;
+  border: none;
+  border-bottom: 1px solid #e1dfdd;
+  background: #ffffff;
+  font: inherit;
+  color: #242424;
+}
+
+.composer-fields label > input:focus {
+  outline: none;
+  border-bottom-color: #0072c6;
+}
+
+.composer-body {
+  flex: 1;
+  min-height: 160px;
+  margin: 8px 28px 16px;
+  padding: 8px 10px;
+  border: 1px solid #e1dfdd;
+  border-radius: 4px;
+  font-family: 'Segoe UI', 'Microsoft YaHei UI', monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #242424;
+  resize: none;
+}
+
+.composer-body:focus {
+  outline: 2px solid #0072c6;
+  outline-offset: -1px;
+}
+
+/* ---- context menu ---- */
+
+.context-menu-row {
+  position: relative;
+}
+
+
+.context-menu-arrow {
+  color: #8a8886;
+}
+
+.context-menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 128px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+  border: 1px solid #e1dfdd;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.16);
+}
+
+/* 二级菜单：贴在父菜单项右侧。用双类名，免得被上面的 position:fixed 盖掉。 */
+.context-menu.context-submenu {
+  position: absolute;
+  z-index: 31;
+  min-width: 140px;
+  max-height: 60vh;
+  overflow-y: auto;
+  /* 往左压 4px，和父菜单贴住：鼠标斜着移过去也不会掉出父项。 */
+  margin-left: -4px;
+}
+
+.context-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 3px;
+  background: none;
+  font: inherit;
+  font-size: 12px;
+  color: #242424;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.context-menu button:hover:not(:disabled) {
+  background: #f3f2f1;
+}
+
+.context-menu button.danger {
+  color: #a4262c;
+}
+
+.context-menu button:disabled {
+  color: #b8b6b4;
+  cursor: default;
+}
+
+.context-menu-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.context-menu em {
+  font-style: normal;
+  font-size: 11px;
+  color: #8a8886;
+}
+
+/* ---- crash screen ---- */
+
+.crash-screen {
+  height: 100%;
+  overflow: auto;
+  padding: 40px 48px;
+  background: #ffffff;
+}
+
+.crash-screen h1 {
+  color: #a4262c;
+  font-size: 22px;
+  margin-bottom: 8px;
+}
+
+.crash-screen p {
+  color: #605e5c;
+  margin-bottom: 16px;
+}
+
+.crash-screen pre {
+  max-width: 900px;
+  padding: 12px 16px;
+  border-radius: 4px;
+  background: #f3f2f1;
+  color: #242424;
+  font-size: 12px;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+.crash-screen button {
+  margin-top: 16px;
+  height: 32px;
+  padding: 0 20px;
+  border: none;
+  border-radius: 4px;
+  background: #0072c6;
+  color: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.crash-screen button:hover {
+  background: #106ebe;
+}
+
+/* ---- address book ---- */
+
+.address-book-form {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.address-book-form input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  font: inherit;
+  color: #242424;
+}
+
+.address-book-form button {
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  background: #ffffff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.address-book-form button.primary {
+  border: none;
+  background: #0072c6;
+  color: #ffffff;
+}
+
+.address-book-form button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.address-book-filter {
+  width: 100%;
+  height: 30px;
+  margin-bottom: 8px;
+  padding: 0 10px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  font: inherit;
+  color: #242424;
+}
+
+.address-book-list {
+  max-height: 320px;
+  overflow-y: auto;
+  border: 1px solid #edebe9;
+  border-radius: 4px;
+}
+
+.address-book-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #f3f2f1;
+  font-size: 12px;
+}
+
+.address-book-row:last-child {
+  border-bottom: none;
+}
+
+.address-book-row.editing {
+  background: #eef6fc;
+}
+
+.book-name {
+  flex: none;
+  width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: #242424;
+}
+
+.book-email {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #605e5c;
+}
+
+.book-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.book-actions button {
+  padding: 2px 8px;
+  border: 1px solid #d0cecc;
+  border-radius: 4px;
+  background: #ffffff;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.book-actions button:hover {
+  background: #edebe9;
+}
+
+.book-actions button.danger {
+  border-color: #f1c0c4;
+  color: #a4262c;
+}
+
+/* ---- recipient autocomplete ---- */
+
+.composer-fields .recipient-input {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  width: auto;
+  /* 标签里的 span 规则是给左侧字段名用的（12px 灰、右对齐），
+     这里的输入框要沿用邮件正文那套：13px 深色、左对齐。 */
+  color: #242424;
+  font-size: 13px;
+  text-align: left;
+}
+
+.recipient-input input {
+  width: 100%;
+}
+
+.contact-suggest {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 2px);
+  left: 0;
+  min-width: 280px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: #ffffff;
+  border: 1px solid #e1dfdd;
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+}
+
+.contact-suggest li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 3px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.contact-suggest li.active,
+.contact-suggest li:hover {
+  background: #eef6fc;
+}
+
+.contact-suggest .contact-name {
+  width: auto;
+  flex: none;
+  color: #242424;
+  text-align: left;
+  font-size: 12px;
+}
+
+.contact-suggest .contact-email {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #8a8886;
+}
+
+/* ---- recipient chips ---- */
+
+.recipient-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 2px 0;
+  border-bottom: 1px solid #e1dfdd;
+  position: relative;
+}
+
+.recipient-field:focus-within {
+  border-bottom-color: #0072c6;
+}
+
+.recipient-field.drop-target {
+  background: #eef6fc;
+  outline: 1px dashed #0072c6;
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.recipient-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 240px;
+  text-align: left;
+  padding: 1px 4px 1px 8px;
+  border: 1px solid #d0cecc;
+  border-radius: 12px;
+  background: #f3f2f1;
+  font-size: 12px;
+  line-height: 18px;
+  cursor: grab;
+}
+
+.recipient-chip:active {
+  cursor: grabbing;
+}
+
+.chip-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-remove {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #605e5c;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chip-remove:hover {
+  background: #dedcd9;
+  color: #242424;
+}
+
+.recipient-field input {
+  flex: 1;
+  min-width: 120px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: #242424;
+  outline: none;
+}
+/* 指针拖动时指针下的字段 */
+.recipient-field.drag-over {
+  background: #eef6fc;
+  outline: 1px dashed #0072c6;
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+/* 草稿自动保存的状态提示 */
+.composer-status {
+  margin-left: 10px;
+  color: #8a8886;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* ---- 写信：附件 ---- */
+
+.attach-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.attach-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #424242;
+  cursor: pointer;
+}
+
+.attach-button:hover,
+.attach-button[aria-expanded='true'] {
+  background: #edebe9;
+  border-color: #d0cecc;
+}
+
+.attach-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 340px;
+  padding: 6px;
+  border: 1px solid #e1dfdd;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+}
+
+.attach-menu-title {
+  padding: 4px 8px;
+  color: #605e5c;
+  font-size: 11px;
+}
+
+.attach-empty {
+  padding: 6px 8px 10px;
+  color: #8a8886;
+  font-size: 12px;
+}
+
+.attach-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.attach-recent:hover {
+  background: #eef6fc;
+}
+
+.attach-recent-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: #242424;
+}
+
+.attach-recent-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #8a8886;
+}
+
+.attach-browse {
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 8px;
+  border: none;
+  border-top: 1px solid #edebe9;
+  background: transparent;
+  color: #005a9e;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.attach-browse:hover {
+  background: #eef6fc;
+}
+
+.composer-attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 28px 0;
+}
+
+.composer-attachment {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 320px;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid #d0cecc;
+  border-radius: 4px;
+  background: #faf9f8;
+  font-size: 12px;
+}
+
+.composer-attachment-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #242424;
+}
+
+.composer-attachment-size {
+  flex: none;
+  color: #8a8886;
+  font-size: 11px;
+}
+
+.composer-attachment-remove {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #605e5c;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.composer-attachment-remove:hover {
+  background: #dedcd9;
+  color: #242424;
+}
+
+/* ---- 标签 ---- */
+
+.label-wrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.label-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 240px;
+  padding: 6px;
+  border: 1px solid #e1dfdd;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  text-align: left;
+}
+
+.label-menu-title {
+  padding: 4px 8px;
+  color: #605e5c;
+  font-size: 11px;
+}
+
+.label-menu-empty {
+  padding: 6px 8px 10px;
+  color: #8a8886;
+  font-size: 12px;
+}
+
+.label-menu-item,
+.label-menu-new,
+.label-menu-close {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #242424;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.label-menu-item:hover,
+.label-menu-new:hover,
+.label-menu-close:hover {
+  background: #eef6fc;
+}
+
+.label-menu-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.label-menu-check {
+  color: #0072c6;
+}
+
+.label-menu-new {
+  color: #005a9e;
+  border-top: 1px solid #edebe9;
+  border-radius: 0;
+  margin-top: 4px;
+}
+
+.label-menu-close {
+  color: #605e5c;
+  border-top: 1px solid #edebe9;
+  border-radius: 0;
+}
+
+.label-menu-create {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px;
+}
+
+.label-menu-create input {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.label-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.label-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.label-swatch.active {
+  border-color: #242424;
+}
+
+.label-menu-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.label-menu-actions button {
+  flex: 1;
+  height: 26px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  background: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.label-menu-actions button.primary {
+  border: none;
+  background: #0072c6;
+  color: #ffffff;
+}
+
+/* 列表行里的小色块 */
+.row-labels {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+
+.label-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex: none;
+}
+
+/* 列表上方的标签过滤栏 */
+.label-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid #edebe9;
+  background: #faf9f8;
+  flex: none;
+}
+
+.label-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid #d0cecc;
+  border-radius: 10px;
+  background: #ffffff;
+  font: inherit;
+  font-size: 11px;
+  color: #242424;
+  cursor: pointer;
+}
+
+.label-chip.active {
+  border-color: #0072c6;
+  background: #eef6fc;
+  color: #005a9e;
+}
+
+.label-bar-empty {
+  color: #8a8886;
+  font-size: 11px;
+}
+
+/* ---- 标签管理 ---- */
+
+.label-manager {
+  width: 640px;
+}
+
+.label-manager-list {
+  max-height: 420px;
+  overflow-y: auto;
+  margin: 10px 0;
+  border: 1px solid #edebe9;
+  border-radius: 4px;
+}
+
+.label-manager-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-bottom: 1px solid #f3f2f1;
+}
+
+.label-manager-row:last-child {
+  border-bottom: none;
+}
+
+.label-manager-name {
+  width: 110px;
+  flex: none;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.label-manager-name.as-text {
+  border: 1px solid transparent;
+  background: transparent;
+  font-weight: 600;
+  text-align: left;
+  cursor: text;
+}
+
+.label-manager-name.as-text:hover {
+  border-color: #d0cecc;
+}
+
+.label-manager-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+}
+
+.label-manager-colors .label-swatch {
+  width: 16px;
+  height: 16px;
+}
+
+.label-manager-delete {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid #f1c0c4;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #a4262c;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.label-manager-delete:hover {
+  background: #fdf3f4;
+}
