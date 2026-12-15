@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 import { api, type AddAccountInput } from '../api';
+import type { EngineAccount } from '../types';
 
 interface Props {
   onClose: () => void;
   onAdded: () => void;
+  /** 改了某个账户的发件人名字后，刷新侧栏与账户列表。 */
+  onAccountsChanged?: () => void;
 }
 
 const EMPTY: AddAccountInput = {
@@ -23,13 +26,17 @@ const EMPTY: AddAccountInput = {
  * 添加账户。IMAP/POP3 走密码；Outlook.com / Microsoft 365 微软已关闭密码
  * 登录，只能走 OAuth：填一次 Azure 应用的客户端 ID，然后在浏览器里登录。
  */
-export default function AccountSetup({ onClose, onAdded }: Props) {
+export default function AccountSetup({ onClose, onAdded, onAccountsChanged }: Props) {
   const [form, setForm] = useState<AddAccountInput>(EMPTY);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [msClientId, setMsClientId] = useState('');
   const [oauthBusy, setOauthBusy] = useState(false);
   const [oauthNote, setOauthNote] = useState<string | null>(null);
+  const [accounts, setAccounts] = useState<EngineAccount[]>([]);
+  /** 每个账户当前的发件人名字（键是账户 id）。 */
+  const [names, setNames] = useState<Record<number, string>>({});
+  const [namesNote, setNamesNote] = useState<string | null>(null);
 
   useEffect(() => {
     api
@@ -39,6 +46,41 @@ export default function AccountSetup({ onClose, onAdded }: Props) {
         /* 读不到就留空，第一次登录前填上即可 */
       });
   }, []);
+
+  // 已有账户 + 它们的发件人名字。
+  useEffect(() => {
+    void (async () => {
+      try {
+        const list = await api.listAccounts();
+        setAccounts(list);
+        const entries = await Promise.all(
+          list.map(async (account) => {
+            try {
+              const identities = await api.senderIdentities(account.id);
+              const primary = identities.find((identity) => identity.isPrimary) ?? identities[0];
+              return [account.id, primary?.displayName ?? ''] as const;
+            } catch {
+              return [account.id, ''] as const;
+            }
+          }),
+        );
+        setNames(Object.fromEntries(entries));
+      } catch {
+        /* 读不到账户列表就没法改名字，不影响添加新账户 */
+      }
+    })();
+  }, []);
+
+  const saveName = async (accountId: number) => {
+    setNamesNote(null);
+    try {
+      const identity = await api.setSenderName(accountId, (names[accountId] ?? '').trim());
+      setNames((current) => ({ ...current, [accountId]: identity.displayName ?? '' }));
+      onAccountsChanged?.();
+    } catch (e) {
+      setNamesNote(String(e));
+    }
+  };
 
   const set = <K extends keyof AddAccountInput>(key: K, value: AddAccountInput[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
@@ -102,6 +144,33 @@ export default function AccountSetup({ onClose, onAdded }: Props) {
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true">
       <div className="modal modal-setup">
+        {accounts.length > 0 && (
+          <section className="sender-names">
+            <h2>发件人名字</h2>
+            <p className="form-note">
+              收件人在 From 里看到的名字（比如「Xun Chen」）；留空则只显示邮箱地址。改完离开输入框即保存。
+            </p>
+            {accounts.map((account) => (
+              <label key={account.id} className="sender-name-row">
+                <span className="sender-name-email" title={account.email}>
+                  {account.email}
+                </span>
+                <input
+                  value={names[account.id] ?? ''}
+                  placeholder="例如：Xun Chen"
+                  onChange={(event) =>
+                    setNames((current) => ({ ...current, [account.id]: event.target.value }))
+                  }
+                  onBlur={() => void saveName(account.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') void saveName(account.id);
+                  }}
+                />
+              </label>
+            ))}
+            {namesNote && <div className="form-error">{namesNote}</div>}
+          </section>
+        )}
         <h1>添加邮箱账户</h1>
         <div className="form-row">
           <button className="link" onClick={fillDefaults}>按邮箱地址填默认值（imap./smtp. 域名，SSL 993/465）</button>
@@ -110,6 +179,14 @@ export default function AccountSetup({ onClose, onAdded }: Props) {
           <label className="span-2">
             邮箱地址
             <input value={form.email} onChange={(e) => set('email', e.target.value)} placeholder="you@example.com" />
+          </label>
+          <label className="span-2">
+            发件人名字
+            <input
+              value={form.displayName ?? ''}
+              onChange={(e) => set('displayName', e.target.value || null)}
+              placeholder="收件人看到的名字（可留空，只显示地址）"
+            />
           </label>
           <label>
             用户名

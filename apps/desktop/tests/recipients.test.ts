@@ -130,6 +130,20 @@ test('address-book names stay one recipient each', () => {
   assert.equal(parseAddressList(field).length, entries.length);
 });
 
+test('adding the same address with a name fills in the missing name', () => {
+  // 回复时只填了地址；之后从地址簿再点这个人，气泡要变成带名字的
+  assert.equal(addRecipient('kai@example.com', 'Kai Yuan <kai@example.com>'), 'Kai Yuan <kai@example.com>');
+  // 原来就有名字，不会被只有地址的那条覆盖
+  assert.equal(addRecipient('Kai Yuan <kai@example.com>', 'kai@example.com'), 'Kai Yuan <kai@example.com>');
+  // 两条都有名字：保留原来的
+  assert.equal(
+    addRecipient('Kai Yuan <kai@example.com>', 'K. Yuan <kai@example.com>'),
+    'Kai Yuan <kai@example.com>',
+  );
+  // 大小写不同的同一个地址也算同一个
+  assert.equal(addRecipient('KAI@example.com', 'Kai Yuan <kai@example.com>'), 'Kai Yuan <kai@example.com>');
+});
+
 test('legacy split names are merged back with their address', () => {
   // 名字和 <地址> 之间被逗号分开的老数据
   assert.deepEqual(parseAddressList('石井花, <shijing.hua@example.com>'), [

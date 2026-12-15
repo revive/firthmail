@@ -60,6 +60,22 @@ export interface EngineLabel {
   isAuto: boolean;
 }
 
+/** 一个发件身份：From 头里的名字和地址。 */
+export interface SenderIdentity {
+  accountId: number;
+  email: string;
+  displayName: string | null;
+  replyToEmail: string | null;
+  isPrimary: boolean;
+  isProviderDefault: boolean;
+  verificationStatus: string;
+  lastSyncedAt: number;
+  source: string;
+  deliveryStatus: string;
+  deliveryError: string | null;
+  bcc: { name: string | null; email: string }[];
+}
+
 export interface EnginePage {
   messages: EngineMessage[];
   nextCursor?: { date: number; messageId: number } | null;

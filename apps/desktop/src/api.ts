@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { EngineAccount, EngineFolder, EngineLabel, EngineMessage, EngineMessageDetail, EnginePage, PerformActionArgs } from './types';
+import type { EngineAccount, EngineFolder, EngineLabel, EngineMessage, EngineMessageDetail, EnginePage, PerformActionArgs, SenderIdentity } from './types';
 
 /** Input shape of the engine's `AddPasswordAccountArgs` (camelCase JSON). */
 export interface AddAccountInput {
@@ -92,6 +92,12 @@ export const api = {
   pickFiles: () => invoke<PickedFile[]>('pick_files'),
   /** Windows 的「最近使用的文件」，写信附件的候选列表。 */
   recentFiles: (limit = 6) => invoke<RecentFile[]>('recent_files', { limit }),
+  /** 发件身份：列出某账户的，以及设置收件人看到的名字（空串 = 只显示地址）。 */
+  senderIdentities: (accountId: number) =>
+    invoke<SenderIdentity[]>('list_sender_identities', { accountId }),
+  setSenderName: (accountId: number, name: string) =>
+    invoke<SenderIdentity>('set_sender_name', { accountId, name }),
+
   /** 标签：列出 / 新建或改名 / 删除。 */
   labels: () => invoke<EngineLabel[]>('list_labels'),
   saveLabel: (args: {

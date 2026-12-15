@@ -258,6 +258,18 @@ pub fn set_settings(conn: &Connection, id: i64, settings: &AccountSettings) -> R
 
 /// Give an account the name lists of accounts show for it, or take its name
 /// away with `None`. See [`Account::name`].
+/// 账户所有者在邮件里显示的名字（发件身份没单独设置时也用它）。
+pub fn set_display_name(conn: &Connection, id: i64, display_name: Option<&str>) -> Result<()> {
+    let changed = conn.execute(
+        "UPDATE accounts SET display_name = ?2 WHERE id = ?1",
+        params![id, display_name],
+    )?;
+    if changed == 0 {
+        return Err(crate::error::CoreError::NotFound(format!("account {id}")));
+    }
+    Ok(())
+}
+
 pub fn set_name(conn: &Connection, id: i64, name: Option<&str>) -> Result<()> {
     let changed = conn.execute(
         "UPDATE accounts SET name = ?2 WHERE id = ?1 AND mail_protocol <> 'local'",

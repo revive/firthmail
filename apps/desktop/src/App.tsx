@@ -1686,6 +1686,12 @@ const PAGE_SIZE = 200;
             setStatus('账户已添加，正在同步…');
             await bootstrap();
           }}
+          onAccountsChanged={() => {
+            api
+              .listAccounts()
+              .then(setAccounts)
+              .catch(() => {});
+          }}
         />
       )}
     </div>

@@ -53,6 +53,8 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             bridge::list_accounts,
+            bridge::list_sender_identities,
+            bridge::set_sender_name,
             bridge::show_main_window,
             bridge::open_external,
             bridge::address_book_list,

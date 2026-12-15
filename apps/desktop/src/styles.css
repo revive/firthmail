@@ -2233,3 +2233,44 @@ body {
 .label-manager-delete:hover {
   background: #fdf3f4;
 }
+
+/* ---- 发件人名字 ---- */
+
+.sender-names {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #edebe9;
+}
+
+.sender-names h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.sender-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+  font-size: 12px;
+}
+
+.sender-name-email {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #605e5c;
+}
+
+.sender-name-row input {
+  width: 220px;
+  flex: none;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid #c8c6c4;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+}

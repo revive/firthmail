@@ -41,6 +41,27 @@ pub fn ensure_primary(conn: &Connection, account: &AccountConfig) -> Result<()> 
     Ok(())
 }
 
+/// 设置主发件身份在 From 头里显示的名字（None = 只显示地址）。
+///
+/// 名字属于本地展示偏好，不改变地址本身，所以不走来源/权限校验。
+pub fn set_primary_display_name(
+    conn: &Connection,
+    account_id: i64,
+    display_name: Option<&str>,
+) -> Result<()> {
+    let changed = conn.execute(
+        "UPDATE sender_identities SET display_name = ?2, last_synced_at = ?3
+          WHERE account_id = ?1 AND is_primary = 1",
+        params![account_id, display_name, now_ms()],
+    )?;
+    if changed == 0 {
+        return Err(crate::error::CoreError::NotFound(format!(
+            "primary sender identity of account {account_id}"
+        )));
+    }
+    Ok(())
+}
+
 pub fn list(conn: &Connection, account_id: i64) -> Result<Vec<SenderIdentity>> {
     let mut statement = conn.prepare(&format!(
         "SELECT {COLUMNS} FROM sender_identities WHERE account_id=?1

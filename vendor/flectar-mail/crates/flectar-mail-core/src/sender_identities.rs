@@ -72,6 +72,43 @@ impl Core {
         self.resolve_sender_identity(account_id, None).await
     }
 
+    /// 设置主发件身份在 From 头里显示的名字（`None` 或空串 = 只显示地址）。
+    ///
+    /// 名字只是本地展示偏好：同时写进发件身份和账户，这样 `ensure_primary`
+    /// 和 IMAP 的 primary_identity 都不会把它改回旧值。地址本身不变，所以
+    /// 不涉及发送权限校验。
+    pub async fn set_sender_name(
+        &self,
+        account_id: i64,
+        display_name: Option<String>,
+    ) -> Result<SenderIdentity> {
+        let display_name = display_name
+            .map(|name| {
+                name.trim()
+                    .chars()
+                    .take(MAX_DISPLAY_NAME_CHARS)
+                    .collect::<String>()
+            })
+            .filter(|name| !name.is_empty());
+        self.db
+            .write(move |conn| {
+                let tx = conn.transaction()?;
+                let account = repo::accounts::get_config(&tx, account_id)?
+                    .ok_or_else(|| CoreError::NotFound(format!("account {account_id}")))?;
+                repo::sender_identities::ensure_primary(&tx, &account)?;
+                repo::accounts::set_display_name(&tx, account_id, display_name.as_deref())?;
+                repo::sender_identities::set_primary_display_name(
+                    &tx,
+                    account_id,
+                    display_name.as_deref(),
+                )?;
+                tx.commit()?;
+                Ok(())
+            })
+            .await?;
+        self.resolve_sender_identity(account_id, None).await
+    }
+
     /// Refresh identities using the account provider and return every saved
     /// identity, including manual addresses the provider does not list.
     /// Providers without a discoverable identity endpoint expose their
@@ -854,6 +891,57 @@ mod tests {
             smtp_port: 465,
             settings: crate::db::testutil::account_settings(),
         }
+    }
+
+    #[tokio::test]
+    async fn setting_the_sender_name_updates_both_the_identity_and_the_account() {
+        let tmp = tempfile::tempdir().unwrap();
+        let core = Core::start(crate::config::Paths::for_tests(tmp.path()))
+            .await
+            .unwrap();
+        let settings = serde_json::to_string(&crate::db::testutil::account_settings()).unwrap();
+        core.db
+            .write(move |conn| {
+                conn.execute(
+                    "INSERT INTO accounts (id, email, display_name, provider, auth_kind,
+                        mail_protocol, username, incoming_host, incoming_port, smtp_host, smtp_port,
+                        created_at, settings_json)
+                     VALUES (7, 'me@example.com', NULL, 'generic', 'password', 'imap',
+                        'me@example.com', 'imap.example.com', 993, 'smtp.example.com', 465, 0, ?1)",
+                    [settings],
+                )?;
+                Ok(())
+            })
+            .await
+            .unwrap();
+
+        let identity = core.set_sender_name(7, Some("  Xun Chen  ".into())).await.unwrap();
+        assert_eq!(identity.display_name.as_deref(), Some("Xun Chen"));
+        assert_eq!(
+            core.default_sender_identity(7).await.unwrap().display_name.as_deref(),
+            Some("Xun Chen")
+        );
+        let account = core
+            .list_accounts()
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|account| account.id == 7)
+            .unwrap();
+        assert_eq!(account.display_name.as_deref(), Some("Xun Chen"));
+
+        // 清空之后 ensure_primary 不会把旧名字找回来。
+        let cleared = core.set_sender_name(7, Some("   ".into())).await.unwrap();
+        assert_eq!(cleared.display_name, None);
+        assert_eq!(core.list_sender_identities(7).await.unwrap()[0].display_name, None);
+        let account = core
+            .list_accounts()
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|account| account.id == 7)
+            .unwrap();
+        assert_eq!(account.display_name, None);
     }
 
     #[test]

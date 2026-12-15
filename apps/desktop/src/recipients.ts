@@ -84,6 +84,22 @@ export function addRecipient(value: string, text: string): string {
   if (!entry) return value;
   const list = parseRecipients(value);
   if (list.some((existing) => existing.toLowerCase() === entry.toLowerCase())) return value;
+  // 同一个地址已经在列表里：原来只有地址、新来的带名字时换成带名字的那条
+  // （比如回复时只填了地址，之后又从地址簿点了这个人）。
+  const entryEmail = recipientEmail(entry).toLowerCase();
+  const entryHasName = recipientLabel(entry) !== recipientEmail(entry);
+  if (entryEmail) {
+    const index = list.findIndex((existing) => recipientEmail(existing).toLowerCase() === entryEmail);
+    if (index >= 0) {
+      const existing = list[index];
+      const existingHasName = recipientLabel(existing) !== recipientEmail(existing);
+      if (!existingHasName && entryHasName) {
+        list[index] = entry;
+        return joinRecipients(list);
+      }
+      return value;
+    }
+  }
   return joinRecipients([...list, entry]);
 }
 

@@ -51,7 +51,9 @@ function initialTo(
   prefilled?: string,
 ): string {
   if (mode === 'new') return prefilled?.trim() ?? '';
-  return mode === 'reply' && original ? (original.from.email ?? '') : '';
+  if (mode !== 'reply' || !original?.from.email) return '';
+  // 回复也带上对方的名字：只写地址会让收件人那边看不到名字。
+  return formatRecipient(original.from.name ?? null, original.from.email);
 }
 
 function initialCc(
@@ -64,10 +66,16 @@ function initialCc(
   const skip = new Set(
     [original.from.email, ownAddress ?? ''].map((address) => address.toLowerCase()).filter(Boolean),
   );
-  const addresses = [...original.to, ...original.cc]
-    .map((entry) => entry.email)
-    .filter((email) => email && !skip.has(email.toLowerCase()));
-  return [...new Set(addresses)].join(', ');
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const entry of [...original.to, ...original.cc]) {
+    const email = (entry.email ?? '').trim();
+    const key = email.toLowerCase();
+    if (!email || skip.has(key) || seen.has(key)) continue;
+    seen.add(key);
+    out.push(formatRecipient(entry.name ?? null, email));
+  }
+  return out.join(', ');
 }
 
 function quotes(original: EngineMessageDetail | null): string {

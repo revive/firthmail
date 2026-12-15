@@ -20,7 +20,8 @@ use flectar_mail_core::mail_import::{scan_folder, Destination, MailImportProgres
 use flectar_mail_core::models::{
     Account, AccountFolderRoles, AddPasswordAccountArgs, ActionResult, FolderInfo, Label, ListOrder,
     MailGrouping, MessageCursor, MessageDetail, MessagePage, MessageSearchPage, MessageSummary,
-    PerformActionArgs, Provider, QueueSendArgs, QueueSendResult, SaveDraftArgs, View,
+    PerformActionArgs, Provider, QueueSendArgs, QueueSendResult, SaveDraftArgs, SenderIdentity,
+    View,
 };
 use flectar_mail_core::{Core, MessagePageRequest};
 use serde::{Deserialize, Serialize};
@@ -683,6 +684,25 @@ pub async fn list_messages(
         .list_messages(view, None, account_id, label_id, folder_id, page)
         .await
         .map_err(err)
+}
+
+/// 一个账户的发件身份（From 头里的显示名字来自这里）。
+#[tauri::command]
+pub async fn list_sender_identities(
+    engine: State<'_, Engine>,
+    account_id: i64,
+) -> EngineResult<Vec<SenderIdentity>> {
+    engine.core.list_sender_identities(account_id).await.map_err(err)
+}
+
+/// 设置账户所有者在收件人那边看到的名字；空串表示只显示地址。
+#[tauri::command]
+pub async fn set_sender_name(
+    engine: State<'_, Engine>,
+    account_id: i64,
+    name: Option<String>,
+) -> EngineResult<SenderIdentity> {
+    engine.core.set_sender_name(account_id, name).await.map_err(err)
 }
 
 /// 全部标签（重要/待办之类是引擎预置的自动标签，用户自定义也在里面）。
